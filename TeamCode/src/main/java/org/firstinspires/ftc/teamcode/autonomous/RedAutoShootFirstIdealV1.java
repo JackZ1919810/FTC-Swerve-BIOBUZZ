@@ -29,6 +29,7 @@ import dev.nextftc.core.commands.delays.WaitUntil;
 import dev.nextftc.core.commands.groups.ParallelGroup;
 import dev.nextftc.core.commands.groups.SequentialGroup;
 import dev.nextftc.core.components.SubsystemComponent;
+import dev.nextftc.core.subsystems.Subsystem;
 import dev.nextftc.ftc.NextFTCOpMode;
 import dev.nextftc.ftc.components.BulkReadComponent;
 
@@ -41,8 +42,9 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
     private ShooterSubsystem shooter;
     private FlowerIntakeSubsystem flower;
     private Pose2d start;
-    private double Pos1RPM = 3400;
-    private double Pos2RPM = 3500;
+    private double Pos1RPM = 3750;
+    private double Pos2RPM = 3750;
+    private double shootingTime = 1.5;
 
     @Override
     public void onInit() {
@@ -75,14 +77,17 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
 
         new SequentialGroup(
 
+            new PIDToPosition(drive, Pose2d.fromInches(53, -12.5,Rotation2d.fromDegrees(-90))).endAfter(1.0),
             turretSetPos(-90),
-            shoot(2.0, Pos1RPM),
+            shoot(shootingTime, Pos1RPM),
 
             //turn on the intake at the start of this
             new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // left motor only, like TeleOp R2
-            new FollowPath(drive, DrivetrainConstants.PATH_FAST,
+            new FollowPath(drive, DrivetrainConstants.PATH_MEDIUM,
                     Pose2d.fromInches(65.75,-61.25, Rotation2d.fromDegrees(-90))
-            ),
+            ).endAfter(4.0),
+
+            turretSetPos(-162.1),
 
             //turn off intake after 0.5 second this ended
             // (the next path starts right away; the intake stops 0.5 s into it)
@@ -93,34 +98,32 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
                             Pose2d.fromInches(-24, -48, Rotation2d.fromDegrees(180)),
                             Pose2d.fromInches(-43.5, -24.5, Rotation2d.fromDegrees(180))
                     )
-            ),
+            ).endAfter(4.3),
+
+            shoot(shootingTime, Pos2RPM),
 
             //flower intake down
             new FlowerSetOpen(flower, true),
 
-            turretSetPos(-90),
-
             new FollowPath(drive, DrivetrainConstants.PATH_SLOW,
-                    Pose2d.fromInches(-53.5, -24.5, Rotation2d.fromDegrees(180))
-            ).endAfter(1),
+                    Pose2d.fromInches(-57.5, -24.5, Rotation2d.fromDegrees(180))
+            ).endAfter(2),
 
-            //shooter on, shoot for 2s, off shooter
-            shoot(2.0, Pos2RPM),
             //intake on for 1s
             intakeFor(1.0),
-            //shooter on and shoot for 2s, shooter off
-            shoot(2.0, Pos2RPM),
 
             new PIDToPosition(drive,
                     Pose2d.fromInches(-43.5,-24.5, Rotation2d.fromDegrees(180))
-            ).endAfter(1),
+            ).endAfter(0.8),
 
+            //shooter on and shoot for 2s, shooter off
+            shoot(shootingTime, Pos2RPM),
 
             new FollowPath(drive, DrivetrainConstants.PATH_FAST,
                         Pose2d.fromInches(-24, -48, Rotation2d.fromDegrees(-90)),
                         Pose2d.fromInches(24, -48, Rotation2d.fromDegrees(-90)),
                         Pose2d.fromInches(24, -53.5, Rotation2d.fromDegrees(-90))
-            ),
+            ).endAfter(4.2),
 
             new FollowPath(drive, DrivetrainConstants.PATH_SLOW,
                     Pose2d.fromInches(24, -60.5, Rotation2d.fromDegrees(-90))
@@ -130,7 +133,7 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
             intakeFor(1.0),
 
             new PIDToPosition(drive,
-                    Pose2d.fromInches(24, -51.5, Rotation2d.fromDegrees(-90))
+                    Pose2d.fromInches(24, -53.5, Rotation2d.fromDegrees(-90))
             ).endAfter(1),
 
             //flower intake up while driving
@@ -138,11 +141,11 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
 
             new FollowPath(drive, DrivetrainConstants.PATH_FAST,
                     Pose2d.fromInches(-24, -48, Rotation2d.fromDegrees(180)),
-                    Pose2d.fromInches(-53.5, -24.5, Rotation2d.fromDegrees(180))
+                    Pose2d.fromInches(-43.5, -24.5, Rotation2d.fromDegrees(180))
             ),
 
             //shooter on, shoot for 2s, shooter off
-            shoot(2.0, Pos2RPM),
+            shoot(shootingTime, Pos2RPM),
 
             new FollowPath(drive, DrivetrainConstants.PATH_FAST,
                     Pose2d.fromInches(-44, -60, Rotation2d.fromDegrees(180))
@@ -164,9 +167,10 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
      * (at most AutoSpinUpTimeout, then feeds anyway). Feeding is what TeleOp's R1 + Triangle do:
      * blocker open and the intake at the slow feed power, scaled by battery voltage.
      */
+
     private Command shoot(double seconds, double RPM) {
         return new SequentialGroup(
-                new ShooterSetRPM(shooter, SubsystemConstants.AutoShootRPM),
+                new ShooterSetRPM(shooter, RPM),
                 new WaitUntil(() -> shooter.atSpeed()).endAfter(SubsystemConstants.AutoSpinUpTimeout),
                 new ParallelGroup(
                         new ShooterBlockerFollow(shooter, () -> true),   // closes the blocker when it ends

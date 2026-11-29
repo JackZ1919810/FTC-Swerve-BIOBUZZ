@@ -38,7 +38,10 @@ import org.firstinspires.ftc.teamcode.util.UpCell;
  *   Left stick                drive (translation)
  *   Right stick               turn (rotation)
  *   R2 (hold)                 X-lock: wheels in an X so the robot is hard to push. Release to drive again
- *   Square [X]                field reset: robot is on this alliance's start spot
+ *   Square [X]                field reset: robot pushed into our corner next to the parking zone
+ *                             (FieldConstants Red/BlueStart...Tele), facing the heading set there
+ *   Circle [B]                field reset: robot pushed into the other corner on our wall
+ *                             (FieldConstants Red/BlueStart...TeleCircle), facing the heading set there
  *   Cross [A]                 FLOWER intake: press to open, press again to close
  *   Triangle [Y]              "forward" = where the robot faces now (keeps the pose)
  *   Share [BACK]              toggle field centric
@@ -73,7 +76,7 @@ public class TeleOp extends NextFTCOpMode {
     private FlowerIntakeSubsystem flower;
     private TurretAimAtGoal aimCommand;
 
-    private boolean aimOn = true;         // gamepad 2 Square toggles: false = turret centered and held there
+    private boolean aimOn = false;         // gamepad 2 Square toggles: false = turret centered and held there
     private boolean redAlliance = true;   // from the last Autonomous
     private UpCell upCell = UpCell.UNKNOWN; // which of our two CELLS faces up: the driver sets it
 
@@ -178,11 +181,9 @@ public class TeleOp extends NextFTCOpMode {
         Gamepads.gamepad1().y().whenBecomesTrue(() -> drivetrain.resetDriverForward());   // keeps the pose
         // Turret: aiming starts on. Off = TurretAimAtGoal centers the turret and holds it there
         Gamepads.gamepad2().x().whenBecomesTrue(() -> aimOn = !aimOn);
-        Gamepads.gamepad1().x().whenBecomesTrue(() -> {
-            // Relocalize: the robot is sitting on this alliance's start spot
-            drivetrain.setPose(FieldConstants.startPose(redAlliance));
-            drivetrain.setDriverForward(FieldConstants.driverForward(redAlliance));   // old "forward" was in the old frame
-        });
+        // Relocalize: the robot is pushed into one of this alliance's two corners on its own wall
+        Gamepads.gamepad1().x().whenBecomesTrue(() -> fieldReset(FieldConstants.teleResetPose(redAlliance)));
+        Gamepads.gamepad1().b().whenBecomesTrue(() -> fieldReset(FieldConstants.teleResetPoseCircle(redAlliance)));
         Gamepads.gamepad1().back().whenBecomesTrue(() -> fieldCentric = !fieldCentric);
     }
 
@@ -232,6 +233,12 @@ public class TeleOp extends NextFTCOpMode {
         telemetry.addData("Flower", flower.isOpen() ? "OPEN" : "CLOSED");
 
         telemetry.update();
+    }
+
+    /** Field reset (gamepad 1 Square / Circle): the robot is sitting at `pose`, so the OTOS is told so. */
+    private void fieldReset(Pose2d pose) {
+        drivetrain.setPose(pose);
+        drivetrain.setDriverForward(FieldConstants.driverForward(redAlliance));   // old "forward" was in the old frame
     }
 
     // ----- Button helpers: the one place that says which button does what -----

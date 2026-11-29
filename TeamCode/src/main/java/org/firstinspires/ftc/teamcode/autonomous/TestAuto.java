@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.autonomous;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import org.firstinspires.ftc.teamcode.commands.PIDToPosition;
 import org.firstinspires.ftc.teamcode.swerve.SwerveDrivetrain;
@@ -13,6 +14,7 @@ import dev.nextftc.ftc.NextFTCOpMode;
 import dev.nextftc.ftc.components.BulkReadComponent;
 
 @Autonomous
+@Disabled
 public class TestAuto extends NextFTCOpMode {
 
     private SwerveDrivetrain drive;

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.autonomous;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import dev.nextftc.ftc.NextFTCOpMode;
 import dev.nextftc.ftc.components.BulkReadComponent;
 import dev.nextftc.core.components.SubsystemComponent;
@@ -10,6 +11,7 @@ import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.util.Rotation2d;
 
 @Autonomous(name = "Forward 12 Inch Auto")
+@Disabled
 public class ForwardAuto extends NextFTCOpMode {
     private SwerveDrivetrain drivetrain;
 

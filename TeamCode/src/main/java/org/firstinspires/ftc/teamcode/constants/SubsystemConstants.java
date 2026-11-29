@@ -44,7 +44,7 @@ public class SubsystemConstants {
     // 20:1 gearbox (560 ticks/rev, 255 RPM max), but the shooter motor is 1:1
     public static double ShooterTicksPerRev = 28;   // encoder ticks per motor revolution (1:1)
     public static double ShooterMaxRPM = 6000;      // fastest speed the shooter may be asked for
-    public static double defaultRPM = 3000;
+    public static double defaultRPM = 3800;
     public static double AutoShootRPM = 3000;       // Autonomous shots: tune at the auto's shooting spot
     public static double AutoSpinUpTimeout = 1.5;   // s: Autonomous feeds anyway if not at speed by then
     public static double ShooterIdleRPM = 200;
@@ -59,8 +59,8 @@ public class SubsystemConstants {
     // (TeleOp telemetry "Shot distance"). Distances smallest first, one RPM for each distance.
     // PLACEHOLDERS: every RPM is defaultRPM until measured, so turning the table on early changes nothing
     public static boolean ShooterUseTable = false;  // false = D-pad picks the RPM (use this while measuring)
-    public static double[] ShooterTableDistIn = {24, 36, 48, 60, 72, 84};
-    public static double[] ShooterTableRPM    = {3000, 3000, 3000, 3000, 3000, 3000};
+    public static double[] ShooterTableDistIn = {24.75, 31, 37.25, 43.5, 49.75, 54.33, 60.60, 68.41};
+    public static double[] ShooterTableRPM    = {3900, 3750, 3750, 3900, 4000, 4100, 4300, 4550};
 
     // Blocker servo ("blocker", Axon, 500-2500 us): holds the ball back until it's time to shoot.
     // 0.5 -> 1.0 is half the servo's travel (about 175 deg): tune both in Dashboard
@@ -79,16 +79,16 @@ public class SubsystemConstants {
     // Battery voltage compensation: the PIDF below (and SlowIntakePower, the shooter feed) are multiplied by
     // TunedBatteryVolts / battery voltage, so the motors get the same voltage on a drained battery as when tuned.
     // The values below are "at TunedBatteryVolts": keep this number fixed once set, and retune with it on
-    public static boolean VoltageCompensation = false;
-    public static double TunedBatteryVolts = 14.16;   // telemetry "Battery (V)" while the PIDF / SlowIntakePower were tuned
+    public static boolean VoltageCompensation = true;
+    public static double TunedBatteryVolts = 13.8;   // telemetry "Battery (V)" while the PIDF / SlowIntakePower were tuned
     public static double RightShooterVelP = 2;
     public static double RightShooterVelI = 0.1;
     public static double RightShooterVelD = 0.0;
-    public static double RightShooterVelF = 15.4;
+    public static double RightShooterVelF = 13.8;
     public static double LeftShooterVelP = 2;
     public static double LeftShooterVelI = 0.1;
     public static double LeftShooterVelD = 0.0;
-    public static double LeftShooterVelF = 15.4;
+    public static double LeftShooterVelF = 13.8;
 
     // Shooter PID: what ShooterSubsystem runs on (RUN_WITHOUT_ENCODER). Live-tunable in Dashboard.
     // power = ShooterKV * targetRPM + PID(targetRPM - measuredRPM), clipped to [0, 1], same power to both motors

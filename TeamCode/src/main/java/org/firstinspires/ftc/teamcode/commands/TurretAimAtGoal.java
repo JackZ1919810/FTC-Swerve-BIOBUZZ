@@ -49,7 +49,7 @@ public class TurretAimAtGoal extends Command {
 
         // 2. Pose unknown: the CELL position means nothing in this frame, so face forward
         if (!drivetrain.isPoseKnown()) {
-            status = "NO POSE: put the robot on the start spot and press X";
+            status = "NO POSE: push the robot into a corner on our wall, press Square or Circle";
             turret.center();
             return;
         }

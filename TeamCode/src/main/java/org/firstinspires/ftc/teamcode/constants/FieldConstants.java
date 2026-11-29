@@ -28,14 +28,54 @@ public class FieldConstants {
     // ----- Auto start poses: the robot center (the point the OTOS tracks). MEASURE these on the field -----
     // G304: start touching the perimeter wall, fully on your own side (red: Y < 0, blue: Y > 0),
     // not in the LOADING ZONE and not touching a FLOWER. The walls are about 70.5 in from the center.
-    // Red: back against the audience wall, in line with the red HIVE, front facing the rear wall.
+    // Red: against the audience wall, in line with the red HIVE, front facing the red wall.
     // The heading must match how the robot really sits: TeleOp's field-centric drive and the turret aim use it
     public static double RedStartXIn = 65.75;
     public static double RedStartYIn = -12.5;
-    public static double RedStartHeadingDeg = -90;     // front facing the rear wall (-X)
+    public static double RedStartHeadingDeg = -90;     // front facing the red wall (-Y)
     public static double BlueStartXIn = -65.75;        // blue = red turned 180 deg about the field center
     public static double BlueStartYIn = 12.5;
-    public static double BlueStartHeadingDeg = 90;      // front facing the audience (+X)
+    public static double BlueStartHeadingDeg = 90;      // front facing the blue wall (+Y)
+
+    // ----- Wait-shoot-park auto start: next to the FLOWER beside our parking zone. PLACEHOLDER: MEASURE -----
+    // Same G304 rules as above. The guess: touching the rear wall (center 6.25 in off it), between the
+    // rear-wall FLOWER (about Y -24.5) and the parking corner, front facing the rear wall (-X).
+    // Can be set in Dashboard before INIT (read when INIT is pressed)
+    // The turret angle and RPM in RedAutoWaitShootPark / BlueAutoWaitShootPark are worked out from this pose:
+    // redo them when it changes
+    public static double RedParkStartXIn = -64.25;
+    public static double RedParkStartYIn = -40;
+    public static double RedParkStartHeadingDeg = 180;
+    public static double BlueParkStartXIn = 64.25;      // blue = red turned 180 deg about the field center
+    public static double BlueParkStartYIn = 40;
+    public static double BlueParkStartHeadingDeg = 0;
+
+    // ----- TeleOp field reset (gamepad 1 Square): the corner next to our parking zone -----
+    // Robot pushed into the corner, touching both walls. It's 12.5 x 12.5 in, so its center is 6.25 in
+    // from each wall. A square robot fits the corner 4 ways: the heading says which way it must face.
+    // Red: the rear / red-wall corner, back against the rear wall, front facing the audience (+X)
+    public static double RedStartXInTele = -65.75;
+    public static double RedStartYInTele = -65.75;
+    public static double RedStartHeadingDegTele = 0;
+
+    // Blue = red turned 180 deg about the field center (like the start poses): the audience / blue-wall
+    // corner, back against the audience wall, front facing the rear wall (-X)
+    public static double BlueStartXInTele = 65.75;
+    public static double BlueStartYInTele = 65.75;
+    public static double BlueStartHeadingDegTele = 180;
+
+    // ----- TeleOp field reset 2 (gamepad 1 Circle): the other corner on our own wall -----
+    // Same rules as above: pushed into the corner touching both walls, facing the heading below.
+    // Red: the audience / red-wall corner, back against the audience wall, front facing the rear wall (-X)
+    public static double RedStartXInTeleCircle = 65.75;
+    public static double RedStartYInTeleCircle = -65.75;
+    public static double RedStartHeadingDegTeleCircle = 180;
+
+    // Blue = red turned 180 deg about the field center: the rear / blue-wall corner,
+    // back against the rear wall, front facing the audience (+X)
+    public static double BlueStartXInTeleCircle = -65.75;
+    public static double BlueStartYInTeleCircle = 65.75;
+    public static double BlueStartHeadingDegTeleCircle = 0;
 
     // OTOS sensor measured from the robot center: forward and left are positive. MEASURE
     public static double OtosForwardIn = 0;
@@ -65,6 +105,26 @@ public class FieldConstants {
     public static Pose2d startPose(boolean red) {
         return red ? Pose2d.fromInches(RedStartXIn, RedStartYIn, Rotation2d.fromDegrees(RedStartHeadingDeg))
                    : Pose2d.fromInches(BlueStartXIn, BlueStartYIn, Rotation2d.fromDegrees(BlueStartHeadingDeg));
+    }
+
+    /** Wait-shoot-park auto start: next to the FLOWER beside this alliance's parking zone. */
+    public static Pose2d parkStartPose(boolean red) {
+        return red ? Pose2d.fromInches(RedParkStartXIn, RedParkStartYIn, Rotation2d.fromDegrees(RedParkStartHeadingDeg))
+                   : Pose2d.fromInches(BlueParkStartXIn, BlueParkStartYIn, Rotation2d.fromDegrees(BlueParkStartHeadingDeg));
+    }
+
+    /** TeleOp field reset spot (gamepad 1 Square): this alliance's corner next to its parking zone. */
+    public static Pose2d teleResetPose(boolean red) {
+        return red ? Pose2d.fromInches(RedStartXInTele, RedStartYInTele, Rotation2d.fromDegrees(RedStartHeadingDegTele))
+                   : Pose2d.fromInches(BlueStartXInTele, BlueStartYInTele, Rotation2d.fromDegrees(BlueStartHeadingDegTele));
+    }
+
+    /** TeleOp field reset spot 2 (gamepad 1 Circle): the other corner on this alliance's wall. */
+    public static Pose2d teleResetPoseCircle(boolean red) {
+        return red ? Pose2d.fromInches(RedStartXInTeleCircle, RedStartYInTeleCircle,
+                             Rotation2d.fromDegrees(RedStartHeadingDegTeleCircle))
+                   : Pose2d.fromInches(BlueStartXInTeleCircle, BlueStartYInTeleCircle,
+                             Rotation2d.fromDegrees(BlueStartHeadingDegTeleCircle));
     }
 
     public static Rotation2d driverForward(boolean red) {

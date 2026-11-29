@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.autonomous;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import dev.nextftc.core.commands.groups.SequentialGroup;
 import dev.nextftc.core.commands.delays.Delay;
@@ -13,6 +14,7 @@ import org.firstinspires.ftc.teamcode.commands.IntakeSetPower;
 import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 
 @Autonomous(name = "Intake Test")
+@Disabled
 public class IntakeTestAuto extends NextFTCOpMode{
     private IntakeSubsystem intake;
 

@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 
 import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
@@ -28,6 +29,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
  * Configuration: add each turret servo's feedback wire as an Analog Input with the names below.
  */
 @TeleOp(name = "Turret Servo Read (No Power)")
+@Disabled
 public class TurretServoReadOpMode extends LinearOpMode {
     @Override
     public void runOpMode() {

@@ -72,12 +72,17 @@ public class DrivetrainConstants {
     public static double PATH_TURN_ACCEL = 2.0;
     public static double PATH_HANDOFF   = 0.10;  // m (4 in): the final PID takes over inside this
 
-    // Per-path limits: new FollowPath(drive, DrivetrainConstants.PATH_FAST, waypoints...).
+    // Per-path limits: new FollowPath(drive, DrivetrainConstants.PATH_MEDIUM, waypoints...).
     // Without one, FollowPath uses the PATH_ values above. Each preset is tunable in Dashboard.
     // Raise speed, lookahead and turn accel together (tuning stage 4)
     // (max speed m/s, lookahead m, max accel m/s^2, turn accel m/s^2)
-    public static PathConstraints PATH_FAST = new PathConstraints(1.5, 0.40, 1.5, 5.0);  // from the simulation: tune on the robot
+    public static PathConstraints PATH_MEDIUM = new PathConstraints(1.5, 0.40, 1.5, 5.0);  // from the simulation: tune on the robot
     public static PathConstraints PATH_SLOW = new PathConstraints(0.5, 0.25, 1.0, 2.0);
+    // Untested, scaled up from PATH_MEDIUM in the simulation. Turn accel / speed stays at about 200 deg/s of
+    // module steering. 2.0 m/s is 98% of MAX_SPEED_MPS: no headroom left for heading correction, and
+    // a low battery may not reach it
+    public static PathConstraints PATH_FAST = new PathConstraints(1.7, 0.50, 2.2, 6.0);
+    public static PathConstraints PATH_MAX = new PathConstraints(2.0, 0.55, 3.0, 7.0);
 
     public static final DrivetrainPIDConstants autoPIDConstants = new DrivetrainPIDConstants(
             new PIDCoefficients(6.5, 0.0, 0.3), //this P value make the wheel adjusting a bit, a higher P value would decrease that.

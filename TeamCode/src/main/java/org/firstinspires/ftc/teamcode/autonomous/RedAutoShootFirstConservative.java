@@ -41,9 +41,9 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
     private ShooterSubsystem shooter;
     private FlowerIntakeSubsystem flower;
     private Pose2d start;
-
-    private double Pos1RPM = 3400;
-    private double Pos2RPM = 3500;
+    private double Pos1RPM = 3750;
+    private double Pos2RPM = 3750;
+    private double shootingTime = 1.5;
 
     @Override
     public void onInit() {
@@ -78,57 +78,61 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
 
     @Override
     public void onStartButtonPressed(){
-        turret.center();   // first turret command: freezes the hand-set zero and holds the turret forward
 
         // Known state from START, same as TeleOp: blocker closed (balls can't reach the flywheel), flower closed
         shooter.setServoPos(false);
         flower.setOpen(false);
 
+        // Same as RedAutoShootFirstIdealV1, without its last pickup and shoot cycle
         new SequentialGroup(
 
-                turretSetPos(-90),
-                shoot(2.0, Pos1RPM),
+            new PIDToPosition(drive, Pose2d.fromInches(53, -12.5,Rotation2d.fromDegrees(-90))).endAfter(1.0),
+            turretSetPos(-90),
+            shoot(shootingTime, Pos1RPM),
 
-                //turn on the intake at the start of this
-                new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // left motor only, like TeleOp R2
-                new FollowPath(drive, DrivetrainConstants.PATH_FAST,
-                        Pose2d.fromInches(65.75,-64.75, Rotation2d.fromDegrees(-90))
-                ),
+            //turn on the intake at the start of this
+            new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // left motor only, like TeleOp R2
+            new FollowPath(drive, DrivetrainConstants.PATH_MEDIUM,
+                    Pose2d.fromInches(65.75,-61.25, Rotation2d.fromDegrees(-90))
+            ).endAfter(4.0),
 
-                //turn off intake after 0.5 second this ended
-                // (the next path starts right away; the intake stops 0.5 s into it)
-                new ParallelGroup(
-                        new IntakeSetPower(intake, 0.0).afterTime(0.5),
-                        new FollowPath(drive, DrivetrainConstants.PATH_FAST,
-                                Pose2d.fromInches(24, -48, Rotation2d.fromDegrees(180)),
-                                Pose2d.fromInches(-24, -48, Rotation2d.fromDegrees(180)),
-                                Pose2d.fromInches(-53.5, -24.5, Rotation2d.fromDegrees(180))
-                        )
-                ),
+            turretSetPos(-162.1),
 
-                //flower intake down
-                new FlowerSetOpen(flower, true),
+            //turn off intake after 0.5 second this ended
+            // (the next path starts right away; the intake stops 0.5 s into it)
+            new ParallelGroup(
+                    new IntakeSetPower(intake, 0.0).afterTime(0.5),
+                    new FollowPath(drive, DrivetrainConstants.PATH_FAST,
+                            Pose2d.fromInches(24, -48, Rotation2d.fromDegrees(180)),
+                            Pose2d.fromInches(-24, -48, Rotation2d.fromDegrees(180)),
+                            Pose2d.fromInches(-43.5, -24.5, Rotation2d.fromDegrees(180))
+                    )
+            ).endAfter(4.3),
 
-                turretSetPos(-90),
+            shoot(shootingTime, Pos2RPM),
 
-                new FollowPath(drive, DrivetrainConstants.PATH_SLOW,
-                        Pose2d.fromInches(-58.5, -24.5, Rotation2d.fromDegrees(180))
-                ).endAfter(1),
+            //flower intake down
+            new FlowerSetOpen(flower, true),
 
-                //shooter on, shoot for 2s, off shooter
-                shoot(2.0, Pos2RPM),
-                //intake on for 1s
-                intakeFor(1.0),
-                //shooter on and shoot for 2s, shooter off
-                shoot(2.0, Pos2RPM),
+            new FollowPath(drive, DrivetrainConstants.PATH_SLOW,
+                    Pose2d.fromInches(-57.5, -24.5, Rotation2d.fromDegrees(180))
+            ).endAfter(2),
 
-                new PIDToPosition(drive,
-                        Pose2d.fromInches(-53.5,-24.5, Rotation2d.fromDegrees(180))
-                ).endAfter(1),
+            //intake on for 1s
+            intakeFor(1.0),
 
-                new FollowPath(drive, DrivetrainConstants.PATH_FAST,
-                        Pose2d.fromInches(-44, -60, Rotation2d.fromDegrees(180))
-                )
+            new PIDToPosition(drive,
+                    Pose2d.fromInches(-43.5,-24.5, Rotation2d.fromDegrees(180))
+            ).endAfter(0.8),
+
+            //shooter on and shoot for 2s, shooter off
+            shoot(shootingTime, Pos2RPM),
+
+            new FlowerSetOpen(flower, false),
+
+            new FollowPath(drive, DrivetrainConstants.PATH_FAST,
+                    Pose2d.fromInches(-44, -60, Rotation2d.fromDegrees(180))
+            )
 
         ).schedule();
 

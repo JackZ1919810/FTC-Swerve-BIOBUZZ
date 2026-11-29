@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.util.Translation2d;
  * Pure pursuit: drives through every waypoint without stopping, then settles on the last one.
  * While more than PATH_HANDOFF of the path is left, it aims at a point PATH_LOOKAHEAD ahead
  * along the path. Inside PATH_HANDOFF, the normal drivetrain PID takes over for the final stop.
- * Speed, lookahead and accel come from the PathConstraints passed in (e.g. DrivetrainConstants.PATH_FAST),
+ * Speed, lookahead and accel come from the PathConstraints passed in (e.g. DrivetrainConstants.PATH_MEDIUM),
  * or from the global PATH_ values when none is given.
  */
 public class FollowPath extends Command {
@@ -40,7 +40,7 @@ public class FollowPath extends Command {
         this(drivetrain, (DrivetrainConstants.PathConstraints) null, waypoints);
     }
 
-    /** Uses this path's own limits, e.g. DrivetrainConstants.PATH_FAST. */
+    /** Uses this path's own limits, e.g. DrivetrainConstants.PATH_MEDIUM. */
     public FollowPath(SwerveDrivetrain drivetrain, DrivetrainConstants.PathConstraints constraints,
                       Pose2d... waypoints) {
         this.drivetrain = drivetrain;
