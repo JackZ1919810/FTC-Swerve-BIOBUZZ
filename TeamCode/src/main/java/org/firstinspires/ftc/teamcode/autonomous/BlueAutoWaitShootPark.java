@@ -28,11 +28,7 @@ import dev.nextftc.core.components.SubsystemComponent;
 import dev.nextftc.ftc.NextFTCOpMode;
 import dev.nextftc.ftc.components.BulkReadComponent;
 
-/**
- * Starts next to the FLOWER beside the blue parking zone (FieldConstants.BlueParkStart...), waits,
- * shoots the preload from where it starts, then drives to the same park spot as the blue shoot-first autos.
- * Blue = RedAutoWaitShootPark turned 180 deg about the field center. Turret angle and RPM stay the same
- */
+/** RedAutoWaitShootPark turned 180 deg (turret angle, RPM unchanged). */
 @Autonomous(name = "Blue Wait-Shoot-Park")
 public class BlueAutoWaitShootPark extends NextFTCOpMode {
 
@@ -41,24 +37,23 @@ public class BlueAutoWaitShootPark extends NextFTCOpMode {
     private IntakeSubsystem intake;
     private ShooterSubsystem shooter;
     private FlowerIntakeSubsystem flower;
-    private double waitTime = 10.0;       // s after START before shooting
+    private double waitTime = 10.0;       // s before shooting
     private double shootingTime = 2.5;
-    // Aimed at the blue CELL at (17, 13) from the park start. Worked out for the PLACEHOLDER start
-    // (64.25, 40, 0): 54.4 in away, -150.3 deg field direction. Redo both when the start is measured
-    private double shootRPM = 4100;       // ShooterTable at 54.4 in
+    // blue CELL (17, 13) from the PLACEHOLDER park start: 54.4 in, -150.3 deg field direction. Redo when measured
+    private double shootRPM = 4100;       // table at 54.4 in
     private double shootTurretDeg = -150.3;
 
     @Override
     public void onInit() {
         drive = new SwerveDrivetrain(hardwareMap);
         drive.initialize();
-        drive.setPose(FieldConstants.parkStartPose(false));   // the robot is in the field frame from here on
+        drive.setPose(FieldConstants.parkStartPose(false));
 
-        // The turret sends nothing during INIT: it keeps reading where it was pointed by hand
+        // turret silent during INIT (hand-set zero)
         turret = new TurretSubsystem(hardwareMap);
         turret.initialize();
 
-        // Nothing moves during INIT: the intake and shooter sit at 0, the blocker and flower get no signal
+        // nothing moves during INIT
         intake = new IntakeSubsystem(hardwareMap);
         intake.initialize();
         shooter = new ShooterSubsystem(hardwareMap);
@@ -81,13 +76,13 @@ public class BlueAutoWaitShootPark extends NextFTCOpMode {
     @Override
     public void onStartButtonPressed() {
 
-        // Known state from START, same as TeleOp: blocker closed (balls can't reach the flywheel), flower closed
+        // known state: blocker + flower closed
         shooter.setServoPos(false);
         flower.setOpen(false);
 
         new SequentialGroup(
 
-            // Aim first, so the turret has the whole wait to get there
+            // aim first: whole wait to get there
             turretSetPos(shootTurretDeg),
             new Delay(waitTime),
 
@@ -102,30 +97,26 @@ public class BlueAutoWaitShootPark extends NextFTCOpMode {
 
     @Override
     public void onStop() {
-        PoseStorage.save(drive.getPose(), false);   // TeleOp continues from here
+        PoseStorage.save(drive.getPose(), false);   // for TeleOp
     }
 
-    // ----- Actions used in the sequence above -----
+    // ----- actions -----
 
-    /**
-     * Shooter on, shoot for `seconds`, shooter off. Waits for the flywheel to reach speed first
-     * (at most AutoSpinUpTimeout, then feeds anyway). Feeding is what TeleOp's R1 + Triangle do:
-     * blocker open and the intake at the slow feed power, scaled by battery voltage.
-     */
+    /** Spin up (max AutoSpinUpTimeout), feed `seconds` (blocker open + slow feed), stop. */
     private Command shoot(double seconds, double RPM) {
         return new SequentialGroup(
                 new ShooterSetRPM(shooter, RPM),
                 new WaitUntil(() -> shooter.atSpeed()).endAfter(SubsystemConstants.AutoSpinUpTimeout),
                 new ParallelGroup(
-                        new ShooterBlockerFollow(shooter, () -> true),   // closes the blocker when it ends
+                        new ShooterBlockerFollow(shooter, () -> true),   // closes on end
                         new IntakeFollowPower(intake,
-                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops the intake when it ends
+                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops on end
                 ).endAfter(seconds),
                 new ShooterSetRPM(shooter, 0.0)
         );
     }
 
-    /** Turret to `deg` (degrees from the robot's front, closest reachable way), finishes immediately. */
+    /** Turret to `deg` from the robot's front; instant. */
     private Command turretSetPos(double deg){
         return new TurretSetPosition(turret, deg);
     }

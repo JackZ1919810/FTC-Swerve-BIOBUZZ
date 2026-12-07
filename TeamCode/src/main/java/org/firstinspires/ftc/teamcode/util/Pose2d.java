@@ -1,10 +1,10 @@
 package org.firstinspires.ftc.teamcode.util;
 
 public class Pose2d {
-    // Exact by definition: 1 inch = 2.54 cm
+    // exact
     public static final double METERS_PER_INCH = 0.0254;
 
-    // Always stored in meters
+    // meters
     public double x, y;
     public Rotation2d heading;
 
@@ -22,12 +22,12 @@ public class Pose2d {
         this(0, 0, new Rotation2d(0));
     }
 
-    /** Creates a pose from meters (same as the constructor, but explicit about units). */
+    /** Meters (same as the constructor). */
     public static Pose2d fromMeters(double xMeters, double yMeters, Rotation2d heading) {
         return new Pose2d(xMeters, yMeters, heading);
     }
 
-    /** Creates a pose from inches. Converts to meters first, since Pose2d always stores meters. */
+    /** Inches, stored as meters. */
     public static Pose2d fromInches(double xInches, double yInches, Rotation2d heading) {
         return new Pose2d(xInches * METERS_PER_INCH, yInches * METERS_PER_INCH, heading);
     }

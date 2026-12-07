@@ -21,7 +21,6 @@ public class RotateAuto extends NextFTCOpMode {
         drivetrain = new SwerveDrivetrain(hardwareMap);
         drivetrain.initialize();
         
-        // Register the drivetrain so it is initialized and updated by the scheduler
         addComponents(new SubsystemComponent(drivetrain), BulkReadComponent.INSTANCE);
         
         telemetry.addData("Status", "Initialized");
@@ -32,7 +31,6 @@ public class RotateAuto extends NextFTCOpMode {
     public void onStartButtonPressed() {
         Pose2d targetPose = new Pose2d(12.0 * 0.0254, 0, new Rotation2d(Math.toRadians(90)));
 
-        // Schedule the command to run until completion using default PID constants
         new PIDToPosition(drivetrain, targetPose).schedule();
     }
 }

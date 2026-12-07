@@ -11,7 +11,7 @@ public class SwerveDriveCommand extends Command {
     private final SwerveDrivetrain drivetrain;
     private final DoubleSupplier vxSupplier, vySupplier, omegaSupplier;
     private final BooleanSupplier fieldCentricSupplier;
-    private final BooleanSupplier lockSupplier;   // true = X-lock instead of driving
+    private final BooleanSupplier lockSupplier;   // true = X-lock
 
     public SwerveDriveCommand(SwerveDrivetrain drivetrain,
                               DoubleSupplier vxSupplier,
@@ -30,7 +30,7 @@ public class SwerveDriveCommand extends Command {
 
     @Override
     public void update() {
-        // X-lock wins over the sticks while it's held; released, normal driving picks up on the next loop
+        // X-lock overrides the sticks while held
         if (lockSupplier.getAsBoolean()) {
             drivetrain.lock();
             return;
@@ -42,7 +42,7 @@ public class SwerveDriveCommand extends Command {
 
         ChassisSpeeds speeds = new ChassisSpeeds(vx, vy, omega);
         if (fieldCentricSupplier.getAsBoolean()) {
-            drivetrain.driveDriverCentric(speeds);   // forward = the driver's forward, not field +X
+            drivetrain.driveDriverCentric(speeds);   // driver's forward, not field +X
         } else {
             drivetrain.drive(speeds);
         }

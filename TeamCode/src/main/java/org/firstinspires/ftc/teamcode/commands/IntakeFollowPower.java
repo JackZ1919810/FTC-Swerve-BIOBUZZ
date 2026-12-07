@@ -7,11 +7,7 @@ import dev.nextftc.core.commands.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 
-/**
- * Every loop, sets the intake to whatever power the supplier gives. Never ends on its own.
- * Meant to be a default command (like SwerveDriveCommand), e.g. fed by a gamepad button.
- * leftOnly true = only the left motor runs (normal intake), false = both (shooter feed, outtake).
- */
+/** Intake follows the supplier's power every loop. Never ends; default command. leftOnly = left motor only. */
 public class IntakeFollowPower extends Command {
     private final IntakeSubsystem intake;
     private final DoubleSupplier power;

@@ -50,13 +50,13 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
         drive = new SwerveDrivetrain(hardwareMap);
         drive.initialize();
         start = FieldConstants.startPose(true);
-        drive.setPose(start);              // the robot is in the field frame from here on
+        drive.setPose(start);           
 
-        // The turret sends nothing during INIT: it keeps reading where it was pointed by hand
+        // turret silent during INIT (hand-set zero)
         turret = new TurretSubsystem(hardwareMap);
         turret.initialize();
 
-        // Nothing moves during INIT: the intake and shooter sit at 0, the blocker and flower get no signal
+        // nothing moves during INIT
         intake = new IntakeSubsystem(hardwareMap);
         intake.initialize();
         shooter = new ShooterSubsystem(hardwareMap);
@@ -79,27 +79,25 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
     @Override
     public void onStartButtonPressed(){
 
-        // Known state from START, same as TeleOp: blocker closed (balls can't reach the flywheel), flower closed
+        // known state: blocker + flower closed
         shooter.setServoPos(false);
         flower.setOpen(false);
 
-        // Same as RedAutoShootFirstIdealV1, without its last pickup and shoot cycle
+        // IdealV1 minus the last pickup + shot
         new SequentialGroup(
 
             new PIDToPosition(drive, Pose2d.fromInches(53, -12.5,Rotation2d.fromDegrees(-90))).endAfter(1.0),
             turretSetPos(-90),
             shoot(shootingTime, Pos1RPM),
 
-            //turn on the intake at the start of this
-            new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // left motor only, like TeleOp R2
+            new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // intake on, left motor
             new FollowPath(drive, DrivetrainConstants.PATH_MEDIUM,
                     Pose2d.fromInches(65.75,-61.25, Rotation2d.fromDegrees(-90))
             ).endAfter(4.0),
 
             turretSetPos(-162.1),
 
-            //turn off intake after 0.5 second this ended
-            // (the next path starts right away; the intake stops 0.5 s into it)
+            // intake off 0.5 s into the next path
             new ParallelGroup(
                     new IntakeSetPower(intake, 0.0).afterTime(0.5),
                     new FollowPath(drive, DrivetrainConstants.PATH_FAST,
@@ -111,21 +109,19 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
 
             shoot(shootingTime, Pos2RPM),
 
-            //flower intake down
+            // flower down
             new FlowerSetOpen(flower, true),
 
             new FollowPath(drive, DrivetrainConstants.PATH_SLOW,
                     Pose2d.fromInches(-57.5, -24.5, Rotation2d.fromDegrees(180))
             ).endAfter(2),
 
-            //intake on for 1s
             intakeFor(1.0),
 
             new PIDToPosition(drive,
                     Pose2d.fromInches(-43.5,-24.5, Rotation2d.fromDegrees(180))
             ).endAfter(0.8),
 
-            //shooter on and shoot for 2s, shooter off
             shoot(shootingTime, Pos2RPM),
 
             new FlowerSetOpen(flower, false),
@@ -140,40 +136,36 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
 
     @Override
     public void onStop() {
-        PoseStorage.save(drive.getPose(), true);   // TeleOp continues from here
+        PoseStorage.save(drive.getPose(), true);   // for TeleOp
     }
 
-    // ----- Actions used in the sequence above -----
+    // ----- actions -----
 
-    /**
-     * Shooter on, shoot for `seconds`, shooter off. Waits for the flywheel to reach speed first
-     * (at most AutoSpinUpTimeout, then feeds anyway). Feeding is what TeleOp's R1 + Triangle do:
-     * blocker open and the intake at the slow feed power, scaled by battery voltage.
-     */
+    /** Spin up (max AutoSpinUpTimeout), feed `seconds` (blocker open + slow feed), stop. */
     private Command shoot(double seconds, double RPM) {
         return new SequentialGroup(
                 new ShooterSetRPM(shooter, RPM),
                 new WaitUntil(() -> shooter.atSpeed()).endAfter(SubsystemConstants.AutoSpinUpTimeout),
                 new ParallelGroup(
-                        new ShooterBlockerFollow(shooter, () -> true),   // closes the blocker when it ends
+                        new ShooterBlockerFollow(shooter, () -> true),   // closes on end
                         new IntakeFollowPower(intake,
-                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops the intake when it ends
+                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops on end
                 ).endAfter(seconds),
                 new ShooterSetRPM(shooter, 0.0)
         );
     }
 
-    /** Normal intake (left motor only, like TeleOp R2) at full power for `seconds`, then off. */
+    /** Full intake (left motor) for `seconds`. */
     private Command intakeFor(double seconds) {
         return new PeriodicIntake(intake, SubsystemConstants.IntakePower, true).endAfter(seconds);
     }
 
-    /** Turret to `deg` (degrees from the robot's front, closest reachable way), finishes immediately. */
+    /** Turret to `deg` from the robot's front; instant. */
     private Command turretSetPos(double deg){
         return new TurretSetPosition(turret, deg);
     }
 
-    /** A target written the old way (inches from the start: x forward, y left), in field coordinates. */
+    /** Start-relative inches (x forward, y left) -> field pose. */
     private Pose2d fromStart(double xIn, double yIn, double headingDeg) {
         return FieldMath.fromStart(start, Pose2d.fromInches(xIn, yIn, Rotation2d.fromDegrees(headingDeg)));
     }

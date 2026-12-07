@@ -3,10 +3,7 @@ package org.firstinspires.ftc.teamcode.util;
 import java.util.Arrays;
 import org.ejml.simple.SimpleMatrix;
 
-/**
- * Helper class that converts a chassis velocity (dx, dy, and dtheta components) into individual
- * module states (speed and angle).
- */
+/** Chassis speeds <-> module states (from WPILib). */
 public class SwerveDriveKinematics {
     private final SimpleMatrix m_inverseKinematics;
     private final SimpleMatrix m_forwardKinematics;
@@ -16,12 +13,7 @@ public class SwerveDriveKinematics {
     private Rotation2d[] m_moduleHeadings;
     private Translation2d m_prevCoR = Translation2d.kZero;
 
-    /**
-     * Constructs a swerve drive kinematics object.
-     *
-     * @param moduleTranslationsMeters The locations of the modules relative to the physical center of
-     *     the robot.
-     */
+    /** Module locations from the robot center (m). */
     public SwerveDriveKinematics(Translation2d... moduleTranslationsMeters) {
         if (moduleTranslationsMeters.length < 2) {
             throw new IllegalArgumentException("A swerve drive requires at least two modules");
@@ -44,9 +36,6 @@ public class SwerveDriveKinematics {
         m_forwardKinematics = m_inverseKinematics.pseudoInverse();
     }
 
-    /**
-     * Reset the internal swerve module headings.
-     */
     public void resetHeadings(Rotation2d... moduleHeadings) {
         if (moduleHeadings.length != m_numModules) {
             throw new IllegalArgumentException(
@@ -55,9 +44,7 @@ public class SwerveDriveKinematics {
         m_moduleHeadings = Arrays.copyOf(moduleHeadings, m_numModules);
     }
 
-    /**
-     * Performs inverse kinematics to return the module states from a desired chassis velocity.
-     */
+    /** Inverse kinematics; zero speed keeps the last headings. */
     public SwerveModuleState[] toSwerveModuleStates(
             ChassisSpeeds chassisSpeeds, Translation2d centerOfRotationMeters) {
         SwerveModuleState[] moduleStates = new SwerveModuleState[m_numModules];
@@ -109,9 +96,7 @@ public class SwerveDriveKinematics {
         return toSwerveModuleStates(chassisSpeeds, Translation2d.kZero);
     }
 
-    /**
-     * Performs forward kinematics to return the resulting chassis state from the given module states.
-     */
+    /** Forward kinematics. */
     public ChassisSpeeds toChassisSpeeds(SwerveModuleState... moduleStates) {
         if (moduleStates.length != m_numModules) {
             throw new IllegalArgumentException(
@@ -132,9 +117,7 @@ public class SwerveDriveKinematics {
                 chassisSpeedsVector.get(2, 0));
     }
 
-    /**
-     * Performs forward kinematics to return the resulting Twist2d from the given module deltas.
-     */
+    /** Forward kinematics, module deltas -> twist. */
     public Twist2d toTwist2d(SwerveModulePosition... moduleDeltas) {
         if (moduleDeltas.length != m_numModules) {
             throw new IllegalArgumentException(
@@ -153,9 +136,7 @@ public class SwerveDriveKinematics {
                 chassisDeltaVector.get(0, 0), chassisDeltaVector.get(1, 0), chassisDeltaVector.get(2, 0));
     }
 
-    /**
-     * Renormalizes the wheel speeds if any individual speed is above the specified maximum.
-     */
+    /** Scales all speeds down if any exceeds the max. */
     public static void desaturateWheelSpeeds(
             SwerveModuleState[] moduleStates, double attainableMaxSpeedMetersPerSecond) {
         double realMaxSpeed = 0;
@@ -170,9 +151,6 @@ public class SwerveDriveKinematics {
         }
     }
 
-    /**
-     * Gets the locations of the modules relative to the center of rotation.
-     */
     public Translation2d[] getModules() {
         return m_modules;
     }

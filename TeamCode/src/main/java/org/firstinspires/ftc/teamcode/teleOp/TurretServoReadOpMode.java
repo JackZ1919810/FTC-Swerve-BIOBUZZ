@@ -12,21 +12,10 @@ import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
 /*
- * Reads each turret servo's position (0 to 1, the same scale as setPosition) from its analog
- * feedback wire, WITHOUT giving the servos a signal.
- *
- * An Axon servo that has received a signal keeps resisting until its power is cut, and that makes
- * the other turret servo hard to turn. So this OpMode never touches the servos themselves (no
- * setPosition, no setPower). The SDK turns every servo signal off when an OpMode starts, and nothing
- * here turns one back on. If a servo was driven since the robot was powered on, power-cycle first.
- *
- * The feedback is an angle, not a position, so each servo needs one calibration point:
- *   position = 0.5 + (feedback angle - center) / TurretServoRangeDeg, the difference wrapped to -180..180
- * where center is the feedback angle when the servo sits at position 0.5. To find it, leave the servo
- * at 0.5 (servo programmer center, or setPosition(0.5)), power-cycle, run this, and press X (left) or
- * B (right). Copy the shown center into SubsystemConstants to keep it.
- *
- * Configuration: add each turret servo's feedback wire as an Analog Input with the names below.
+ * Turret servo positions (setPosition scale) from the feedback wires; never signals the servos
+ * (a signaled Axon resists until power-cycled).
+ *   pos = 0.5 + wrap(angle - center) / TurretServoRangeDeg
+ * Calibrate: servo at 0.5, power-cycle, press X (left) / B (right), copy the center to SubsystemConstants.
  */
 @TeleOp(name = "Turret Servo Read (No Power)")
 @Disabled
@@ -38,8 +27,7 @@ public class TurretServoReadOpMode extends LinearOpMode {
         AnalogInput encoderTurretLeft = hardwareMap.get(AnalogInput.class, "turretEncoderL");
         AnalogInput encoderTurretRight = hardwareMap.get(AnalogInput.class, "turretEncoderR");
 
-        // Bulk caching: AUTO reads all of a hub's sensors in one transfer, and reads
-        // again by itself when the same value is read a second time
+        // bulk reads, AUTO mode
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
@@ -55,13 +43,13 @@ public class TurretServoReadOpMode extends LinearOpMode {
         boolean lastB = false;
 
         while (opModeIsActive()) {
-            // Read each voltage once per loop, so every number below comes from the same reading
+            // one read per loop, used everywhere below
             double leftVolts = encoderTurretLeft.getVoltage();
             double rightVolts = encoderTurretRight.getVoltage();
             double leftAngle = feedbackDeg(leftVolts, encoderTurretLeft.getMaxVoltage());
             double rightAngle = feedbackDeg(rightVolts, encoderTurretRight.getMaxVoltage());
 
-            // X / B (once per press): that servo is sitting at position 0.5 right now
+            // X / B: that servo is at 0.5 now
             if (gamepad1.x && !lastX) SubsystemConstants.TurretLeftFeedbackCenterDeg = leftAngle;
             if (gamepad1.b && !lastB) SubsystemConstants.TurretRightFeedbackCenterDeg = rightAngle;
             lastX = gamepad1.x;
@@ -87,15 +75,12 @@ public class TurretServoReadOpMode extends LinearOpMode {
         }
     }
 
-    /** Servo shaft angle from the feedback voltage, 0 to 360 degrees. */
+    /** Shaft angle, 0..360. */
     private static double feedbackDeg(double volts, double maxVolts) {
         return volts / maxVolts * 360.0;
     }
 
-    /**
-     * Servo position (setPosition scale) from the feedback angle. Below 0 or above 1 means the
-     * shaft is past the end of the servo's travel.
-     */
+    /** Servo pos from the angle; outside 0..1 = past the travel. */
     private static double servoPos(double angle, double centerDeg, boolean reversed) {
         double fromCenter = TurretSubsystem.normalizeDeg(angle - centerDeg);
         if (reversed) fromCenter = -fromCenter;

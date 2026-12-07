@@ -19,52 +19,46 @@ import dev.nextftc.core.subsystems.Subsystem;
 import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 
 /*
- * Shooter on the hubs' own speed control (RUN_USING_ENCODER + setVelocity): both motors get the same
- * target speed, and each motor's hub holds it with that motor's own encoder and its own velocity PIDF
- * (Left/RightShooterVelP, I, D, F in SubsystemConstants).
- *
- * Voltage compensation: the hub's PIDF output is motor power, and the same power gives less speed on a
- * lower battery. So the PIDF sent to the hubs is multiplied by TunedBatteryVolts / battery voltage,
- * and the motors get the same voltage as when the PIDF was tuned.
+ * Shooter: hub velocity PID (RUN_USING_ENCODER + setVelocity), per-motor PIDF.
+ * PIDF scaled by TunedBatteryVolts / battery (voltage compensation).
+ * ShooterLeftMotor = false: right motor only.
  */
 public class ShooterSubsystem implements Subsystem {
 
     private final HardwareMap hardwareMap;
     private Command defaultCommand = new NullCommand();
-    private DcMotorEx motorRight, motorLeft;
+    private DcMotorEx motorRight, motorLeft;   // motorLeft null when off
     private ServoImplEx blocker;
     private boolean isInitialized = false;
+    private boolean hasLeft = false;   // fixed at INIT
 
-    private double targetRPM = 0.0;            // what commands ask for (both motors)
-    private double lastTarget = Double.NaN;    // what was last sent to the motors
+    private double targetRPM = 0.0;
+    private double lastTarget = Double.NaN;    // last sent
 
-    // Hub velocity PIDF last sent to each motor, as {P, I, D, F} (NaN = not sent yet),
-    // so new values go to a hub only when they change
+    // last PIDF sent, {P, I, D, F}, NaN = not sent
     private final double[] sentLeft = new double[4];
     private final double[] sentRight = new double[4];
 
-    // Measured speed: both encoders read once per loop in periodic() and smoothed (ShooterRPMFilter)
-    private double leftRPM = Double.NaN;       // NaN = no reading yet
+    // smoothed RPM, NaN = no reading yet
+    private double leftRPM = Double.NaN;
     private double rightRPM = Double.NaN;
-    private boolean encoderMismatch = false;   // left and right differ by more than ShooterMismatchRPM
+    private boolean encoderMismatch = false;
 
-    // Blocker: nothing is sent until a command asks, so it doesn't move during INIT.
-    // The open / closed positions are in SubsystemConstants (Dashboard)
-    private boolean blockerCommanded = false;      // false until the first setServoPos
+    // Blocker: silent until the first setServoPos
+    private boolean blockerCommanded = false;
     private boolean blockerOpen = false;
-    private double lastBlockerPos = Double.NaN;    // what was last sent to the servo
+    private double lastBlockerPos = Double.NaN;
     private static final PwmControl.PwmRange AxonPWMRange = SubsystemConstants.AxonPWMRange;
 
-    // Battery voltage: each read is its own hub command, so read it a few times a second, not every loop,
-    // and smooth it (it jumps around under load)
-    private static final long BATTERY_READ_PERIOD_NS = 100_000_000L;   // 0.1 s
+    // Battery: read every 0.1 s (each read is a hub command), smoothed
+    private static final long BATTERY_READ_PERIOD_NS = 100_000_000L;
     private static final double BATTERY_FILTER = 0.3;                  // 0..1, lower = smoother
-    private static final double MIN_SCALE = 0.7, MAX_SCALE = 1.5;      // guards against a bad reading
-    private static final double PIDF_SCALE_STEP = 0.01;                // resend the PIDF when the scale moves 1%
+    private static final double MIN_SCALE = 0.7, MAX_SCALE = 1.5;      // bad-reading guard
+    private static final double PIDF_SCALE_STEP = 0.01;                // resend PIDF per 1% change
     private VoltageSensor battery;
-    private double batteryVolts = Double.NaN;  // smoothed, NaN = no reading yet
+    private double batteryVolts = Double.NaN;
     private long lastBatteryReadNs = 0;
-    private double pidfScale = 1.0;            // the voltage scale the PIDF was last sent with
+    private double pidfScale = 1.0;            // scale of the last PIDF sent
 
     public ShooterSubsystem(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -81,26 +75,24 @@ public class ShooterSubsystem implements Subsystem {
 
     @Override
     public void initialize() {
-        motorLeft = hardwareMap.get(DcMotorEx.class, "shooterL");
+        hasLeft = SubsystemConstants.ShooterLeftMotor;
+        motorLeft = hasLeft ? hardwareMap.get(DcMotorEx.class, "shooterL") : null;
         motorRight = hardwareMap.get(DcMotorEx.class, "shooterR");
         blocker = hardwareMap.get(ServoImplEx.class, "blocker");
 
         blocker.setPwmRange(AxonPWMRange);
 
-        // setVelocity uses the hub's own velocity PID, so EACH motor needs its own encoder cable
-        // (a motor without one reads 0 speed and gets pushed to full power)
-        motorLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        // setVelocity needs each motor's own encoder
         motorRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        // Stopping disables the motors (see periodic), which always coasts
-        motorLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         motorRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-
-        // Set so both getVelocity() readings are positive when the flywheel spins the shooting way
-        motorLeft.setDirection(DcMotorSimple.Direction.FORWARD);
-        motorRight.setDirection(DcMotorSimple.Direction.REVERSE);
+        motorRight.setDirection(DcMotorSimple.Direction.REVERSE);   // + velocity = shooting direction
+        if (hasLeft) {
+            motorLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            motorLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            motorLeft.setDirection(DcMotorSimple.Direction.FORWARD);
+        }
         blocker.setDirection(Servo.Direction.FORWARD);
 
-        // Any hub's voltage sensor reads the same battery
         battery = null;
         for (VoltageSensor sensor : hardwareMap.voltageSensor) {
             battery = sensor;
@@ -116,13 +108,13 @@ public class ShooterSubsystem implements Subsystem {
         blockerOpen = false;
         lastBlockerPos = Double.NaN;
 
-        // First battery reading now, so the PIDF sent at INIT is already scaled for this battery
+        // first reading now, so the INIT PIDF is already scaled
         batteryVolts = Double.NaN;
         lastBatteryReadNs = 0;
         updateBattery();
         pidfScale = getVoltageScale();
 
-        // Always send the PIDF at init: don't rely on values left over from an earlier OpMode
+        // always send at INIT
         Arrays.fill(sentLeft, Double.NaN);
         Arrays.fill(sentRight, Double.NaN);
         applyVelocityPIDF();
@@ -134,59 +126,49 @@ public class ShooterSubsystem implements Subsystem {
     public void periodic() {
         if (!isInitialized) return;
 
-        updateBattery();       // a few times a second
-        applyVelocityPIDF();   // picks up Dashboard changes while tuning, and battery changes
+        updateBattery();
+        applyVelocityPIDF();   // Dashboard + battery changes
 
-        // Every loop, even while stopped, so the reading follows the flywheel as it coasts down
-        updateMeasuredRPM();
+        updateMeasuredRPM();   // also while stopped (coast-down)
 
-        // Blocker before the flywheel: the flywheel code below returns early while the shooter is stopped
-        updateBlocker();
+        updateBlocker();       // before the early return below
 
-        //stop setting for the motors
         if (targetRPM == 0){
             if (lastTarget != 0){
-                // Not setPower(0): in RUN_USING_ENCODER that becomes a speed target of 0, so the hub
-                // brakes the flywheel instead of letting it coast. The SDK also skips a setPower(0)
-                // if the last setPower (up to 0.5 s ago) was also 0, even after a setVelocity in
-                // between, so a quick tap of the button could leave the shooter running.
-                // Disabling turns the motor's output off (coast); setVelocity turns it back on.
-                motorLeft.setMotorDisable();
+                // disable = coast. Not setPower(0): brakes in RUN_USING_ENCODER and may be skipped by the SDK
+                if (hasLeft) motorLeft.setMotorDisable();
                 motorRight.setMotorDisable();
                 lastTarget = 0;
             }
             return;
         }
 
-        //set both motors with their hub's velocity PID (setVelocity takes ticks per second, not RPM)
+        // setVelocity takes ticks/s
         if (targetRPM != lastTarget) {
             double tps = rpmToTps(targetRPM);
-            motorLeft.setVelocity(tps);
+            if (hasLeft) motorLeft.setVelocity(tps);
             motorRight.setVelocity(tps);
             lastTarget = targetRPM;
         }
     }
 
-    /**
-     * Reads both encoders once and smooths each one with a low-pass filter:
-     *   smoothed = smoothed + ShooterRPMFilter * (new reading - smoothed),
-     * so one jittery sample doesn't flip atSpeed(). Then compares the two: on one flywheel they should match.
-     */
+    /** Low-pass RPM: smoothed += ShooterRPMFilter * (raw - smoothed); then L/R compare. */
     private void updateMeasuredRPM() {
-        double rawLeft = tpsToRpm(motorLeft.getVelocity());
+        double a = Range.clip(SubsystemConstants.ShooterRPMFilter, 0.01, 1.0);   // 0 would freeze it
         double rawRight = tpsToRpm(motorRight.getVelocity());
-        double a = Range.clip(SubsystemConstants.ShooterRPMFilter, 0.01, 1.0);   // 0 would freeze the reading
-        leftRPM = Double.isNaN(leftRPM) ? rawLeft : leftRPM + a * (rawLeft - leftRPM);
         rightRPM = Double.isNaN(rightRPM) ? rawRight : rightRPM + a * (rawRight - rightRPM);
+        if (!hasLeft) {
+            encoderMismatch = false;
+            return;
+        }
+        double rawLeft = tpsToRpm(motorLeft.getVelocity());
+        leftRPM = Double.isNaN(leftRPM) ? rawLeft : leftRPM + a * (rawLeft - leftRPM);
         encoderMismatch = Math.abs(leftRPM - rightRPM) > SubsystemConstants.ShooterMismatchRPM;
     }
 
-    /**
-     * Sends the blocker position, only when it changes. The positions are read every loop,
-     * so a Dashboard change moves the servo right away.
-     */
+    /** Sends on change only; picks up Dashboard edits live. */
     private void updateBlocker() {
-        if (!blockerCommanded) return;   // never asked: send nothing
+        if (!blockerCommanded) return;
         double pos = blockerOpen ? SubsystemConstants.BlockerOpenPos : SubsystemConstants.BlockerClosedPos;
         if (pos != lastBlockerPos) {
             blocker.setPosition(pos);
@@ -194,7 +176,7 @@ public class ShooterSubsystem implements Subsystem {
         }
     }
 
-    /** Reads the battery at most every BATTERY_READ_PERIOD_NS and smooths it. Keeps the old value on a bad reading. */
+    /** Throttled, smoothed; bad readings ignored. */
     private void updateBattery() {
         if (battery == null) return;
         long now = System.nanoTime();
@@ -202,31 +184,27 @@ public class ShooterSubsystem implements Subsystem {
         lastBatteryReadNs = now;
 
         double volts = battery.getVoltage();
-        if (!(volts > 1.0)) return;   // 0 or garbage: not a real battery reading
+        if (!(volts > 1.0)) return;
         batteryVolts = Double.isNaN(batteryVolts) ? volts : batteryVolts + BATTERY_FILTER * (volts - batteryVolts);
     }
 
-    /**
-     * Sends each motor its own velocity PIDF from SubsystemConstants, times the voltage scale, only if a
-     * value changed since the last send (each send is a hub command, so not every loop). The scale follows
-     * the battery in 1% steps, so a slowly draining battery doesn't resend the PIDF on every reading.
-     * Old hub firmware throws "setting of pidf coefficients not supported": update the hub firmware if you see that.
-     */
+    /** PIDF x voltage scale (1% steps), sent on change. Old hub firmware: "not supported" error. */
     private void applyVelocityPIDF() {
         double scale = getVoltageScale();
         if (Math.abs(scale - pidfScale) >= PIDF_SCALE_STEP || !SubsystemConstants.VoltageCompensation) {
             pidfScale = scale;
         }
         double s = pidfScale;
-        sendPIDFIfChanged(motorLeft, sentLeft,
-                SubsystemConstants.LeftShooterVelP * s, SubsystemConstants.LeftShooterVelI * s,
-                SubsystemConstants.LeftShooterVelD * s, SubsystemConstants.LeftShooterVelF * s);
+        if (hasLeft) {
+            sendPIDFIfChanged(motorLeft, sentLeft,
+                    SubsystemConstants.LeftShooterVelP * s, SubsystemConstants.LeftShooterVelI * s,
+                    SubsystemConstants.LeftShooterVelD * s, SubsystemConstants.LeftShooterVelF * s);
+        }
         sendPIDFIfChanged(motorRight, sentRight,
                 SubsystemConstants.RightShooterVelP * s, SubsystemConstants.RightShooterVelI * s,
                 SubsystemConstants.RightShooterVelD * s, SubsystemConstants.RightShooterVelF * s);
     }
 
-    /** sent = what this motor got last time, {P, I, D, F}. Skips the hub command if nothing changed. */
     private static void sendPIDFIfChanged(DcMotorEx motor, double[] sent,
                                           double p, double i, double d, double f) {
         if (p == sent[0] && i == sent[1] && d == sent[2] && f == sent[3]) return;
@@ -238,15 +216,14 @@ public class ShooterSubsystem implements Subsystem {
         sent[3] = f;
     }
 
-    // ----- Abilities that commands can use (all in RPM) -----
+    // ----- for commands (RPM) -----
 
-    /** Blocker: true = open (the ball can reach the flywheel), false = closed. */
+    /** Blocker: true = open. */
     public void setServoPos(boolean open){
         blockerOpen = open;
         blockerCommanded = true;
     }
 
-    /** True once the blocker has been told to open (closed or never commanded = false). */
     public boolean isBlockerOpen() {
         return blockerCommanded && blockerOpen;
     }
@@ -267,11 +244,9 @@ public class ShooterSubsystem implements Subsystem {
         return SubsystemConstants.ShooterMaxRPM;
     }
 
-    /**
-     * Flywheel speed: the average of both smoothed encoders. If they disagree (hasEncoderMismatch) while
-     * running, the one closer to the target, since the other is probably unplugged or reversed.
-     */
+    /** Right only, average of both, or on mismatch the one closer to target. */
     public double getRPM() {
+        if (!hasLeft) return getRightRPM();
         double left = getLeftRPM();
         double right = getRightRPM();
         if (encoderMismatch && targetRPM > 0) {
@@ -280,53 +255,47 @@ public class ShooterSubsystem implements Subsystem {
         return (left + right) / 2.0;
     }
 
-    /** Left motor speed, smoothed. 0 before the first loop. */
+    /** Smoothed; 0 before the first loop or when off. */
     public double getLeftRPM() {
         return Double.isNaN(leftRPM) ? 0.0 : leftRPM;
     }
 
-    /** Right motor speed, smoothed. 0 before the first loop. */
+    public boolean hasLeftMotor() {
+        return hasLeft;
+    }
+
+    /** Smoothed; 0 before the first loop. */
     public double getRightRPM() {
         return Double.isNaN(rightRPM) ? 0.0 : rightRPM;
     }
 
-    /** True when the two encoders differ by more than ShooterMismatchRPM: check cables, directions, belt. */
+    /** L/R differ by more than ShooterMismatchRPM. */
     public boolean hasEncoderMismatch() {
         return encoderMismatch;
     }
 
-    /**
-     * Both motors within the tolerance and the encoders agree, so one slow (or unplugged) motor
-     * can't hide behind the average. Uses the smoothed readings.
-     */
+    /** Every motor within tolerance and no mismatch. */
     public boolean atSpeed() {
         return targetRPM > 0
                 && !encoderMismatch
-                && Math.abs(getLeftRPM() - targetRPM) < SubsystemConstants.RPMTolerance
+                && (!hasLeft || Math.abs(getLeftRPM() - targetRPM) < SubsystemConstants.RPMTolerance)
                 && Math.abs(getRightRPM() - targetRPM) < SubsystemConstants.RPMTolerance;
     }
 
-    // ----- Battery -----
+    // ----- battery -----
 
-    /** Battery voltage, smoothed, read a few times a second by periodic(). Free to call: no hub read. 0 = no reading. */
+    /** Smoothed, cached (no hub read). 0 = no reading. */
     public double getBatteryVoltage() {
         return Double.isNaN(batteryVolts) ? 0.0 : batteryVolts;
     }
 
-    /**
-     * TunedBatteryVolts / battery voltage: multiply a motor power by this so the motor gets the same voltage
-     * as when it was tuned (1.00 = as tuned, 1.08 = battery 8% lower, so 8% more power).
-     * 1 when VoltageCompensation is off or there's no reading yet. Used for the PIDF here and the
-     * shooter-feed intake power in TeleOp.
-     */
+    /** TunedBatteryVolts / battery, clipped; 1 when off or no reading. Used for PIDF + TeleOp feed. */
     public double getVoltageScale() {
         if (!SubsystemConstants.VoltageCompensation || Double.isNaN(batteryVolts)) return 1.0;
         return Range.clip(SubsystemConstants.TunedBatteryVolts / batteryVolts, MIN_SCALE, MAX_SCALE);
     }
 
-    // ----- Unit conversion: TPS is only used inside this class -----
-    // Uses the real motor's ticks per revolution from SubsystemConstants, NOT the
-    // configured motor type (motor.getMotorType()), which assumes a 20:1 gearbox
+    // ----- units: real 1:1 ticks/rev, not motor.getMotorType() -----
 
     private double rpmToTps(double rpm) {
         return rpm * SubsystemConstants.ShooterTicksPerRev / 60.0;

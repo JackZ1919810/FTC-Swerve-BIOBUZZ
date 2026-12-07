@@ -4,10 +4,7 @@ import dev.nextftc.core.commands.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem;
 
-/**
- * Opens the flower intake if it's closed, closes it if it's open, and finishes immediately.
- * The servo stays there until the next command. Meant for a button press in TeleOp.
- */
+/** Toggles the flower. Instant; for a TeleOp button. */
 public class FlowerToggle extends Command {
     private final FlowerIntakeSubsystem flower;
 

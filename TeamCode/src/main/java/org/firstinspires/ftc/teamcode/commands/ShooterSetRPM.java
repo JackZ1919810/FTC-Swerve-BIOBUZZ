@@ -4,10 +4,7 @@ import dev.nextftc.core.commands.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
-/**
- * Sets the shooter's target speed and finishes immediately.
- * The shooter keeps that speed until another command changes it, so there is no stop().
- */
+/** Sets the target RPM. Instant; holds until changed (no stop()). */
 public class ShooterSetRPM extends Command {
     private final ShooterSubsystem shooter;
     private final double rpm;

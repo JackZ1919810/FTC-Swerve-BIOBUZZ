@@ -29,12 +29,8 @@ import dev.nextftc.core.components.SubsystemComponent;
 import dev.nextftc.ftc.NextFTCOpMode;
 import dev.nextftc.ftc.components.BulkReadComponent;
 
-/**
- * Shoot from the first spot, pick up at the first intake spot, come back to the same spot and shoot,
- * then park through (-24, 48). Same start, first shot and pickup as the other blue shoot-first autos.
- */
-// Blue = RedAutoShootFirstOnePickup turned 180 deg about the field center: every field pose (x, y, heading)
-// is (-x, -y, heading + 180). Turret angles are from the robot's front, so they stay the same
+/** Shoot, one pickup, back to the same spot, shoot, park via (-24, 48). */
+// RedAutoShootFirstOnePickup turned 180 deg: (x, y, h) -> (-x, -y, h + 180); turret angles unchanged
 @Autonomous(name = "Blue Shoot-First Auto-One Pickup")
 public class BlueAutoShootFirstOnePickup extends NextFTCOpMode {
 
@@ -52,13 +48,13 @@ public class BlueAutoShootFirstOnePickup extends NextFTCOpMode {
         drive = new SwerveDrivetrain(hardwareMap);
         drive.initialize();
         start = FieldConstants.startPose(false);
-        drive.setPose(start);              // the robot is in the field frame from here on
+        drive.setPose(start);           
 
-        // The turret sends nothing during INIT: it keeps reading where it was pointed by hand
+        // turret silent during INIT (hand-set zero)
         turret = new TurretSubsystem(hardwareMap);
         turret.initialize();
 
-        // Nothing moves during INIT: the intake and shooter sit at 0, the blocker and flower get no signal
+        // nothing moves during INIT
         intake = new IntakeSubsystem(hardwareMap);
         intake.initialize();
         shooter = new ShooterSubsystem(hardwareMap);
@@ -81,7 +77,7 @@ public class BlueAutoShootFirstOnePickup extends NextFTCOpMode {
     @Override
     public void onStartButtonPressed(){
 
-        // Known state from START, same as TeleOp: blocker closed (balls can't reach the flywheel), flower closed
+        // known state: blocker + flower closed
         shooter.setServoPos(false);
         flower.setOpen(false);
 
@@ -91,24 +87,22 @@ public class BlueAutoShootFirstOnePickup extends NextFTCOpMode {
             turretSetPos(-90),
             shoot(shootingTime, Pos1RPM),
 
-            //turn on the intake at the start of this
-            new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // left motor only, like TeleOp R2
+            new IntakeSetPower(intake, SubsystemConstants.IntakePower, true),   // intake on, left motor
             new FollowPath(drive, DrivetrainConstants.PATH_MEDIUM,
                     Pose2d.fromInches(-65.75,64.25, Rotation2d.fromDegrees(90))
             ).endAfter(4.0),
 
-            //back to the first shooting spot; the intake stops 0.5 s into the drive.
-            // Same spot and heading as the first shot, so the turret is still aimed (it holds -90)
+            // back to the first shot spot (turret still aimed); intake off 0.5 s in
             new ParallelGroup(
                     new IntakeSetPower(intake, 0.0).afterTime(0.5),
                     new FollowPath(drive, DrivetrainConstants.PATH_FAST,
                             Pose2d.fromInches(-53, 12.5, Rotation2d.fromDegrees(90))
                     )
-            ).endAfter(3.0),   // about 2 s expected (50 in): tune
+            ).endAfter(3.0),   // ~2 s expected: tune
 
             shoot(shootingTime, Pos1RPM),
 
-            //park, passing (24, -48) on the way
+            // park via (-24, 48)
             new FollowPath(drive, DrivetrainConstants.PATH_FAST,
                     Pose2d.fromInches(-24, 48, Rotation2d.fromDegrees(180)),
                     Pose2d.fromInches(39, 60, Rotation2d.fromDegrees(180))
@@ -120,30 +114,26 @@ public class BlueAutoShootFirstOnePickup extends NextFTCOpMode {
 
     @Override
     public void onStop() {
-        PoseStorage.save(drive.getPose(), false);   // TeleOp continues from here
+        PoseStorage.save(drive.getPose(), false);   // for TeleOp
     }
 
-    // ----- Actions used in the sequence above -----
+    // ----- actions -----
 
-    /**
-     * Shooter on, shoot for `seconds`, shooter off. Waits for the flywheel to reach speed first
-     * (at most AutoSpinUpTimeout, then feeds anyway). Feeding is what TeleOp's R1 + Triangle do:
-     * blocker open and the intake at the slow feed power, scaled by battery voltage.
-     */
+    /** Spin up (max AutoSpinUpTimeout), feed `seconds` (blocker open + slow feed), stop. */
     private Command shoot(double seconds, double RPM) {
         return new SequentialGroup(
                 new ShooterSetRPM(shooter, RPM),
                 new WaitUntil(() -> shooter.atSpeed()).endAfter(SubsystemConstants.AutoSpinUpTimeout),
                 new ParallelGroup(
-                        new ShooterBlockerFollow(shooter, () -> true),   // closes the blocker when it ends
+                        new ShooterBlockerFollow(shooter, () -> true),   // closes on end
                         new IntakeFollowPower(intake,
-                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops the intake when it ends
+                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops on end
                 ).endAfter(seconds),
                 new ShooterSetRPM(shooter, 0.0)
         );
     }
 
-    /** Turret to `deg` (degrees from the robot's front, closest reachable way), finishes immediately. */
+    /** Turret to `deg` from the robot's front; instant. */
     private Command turretSetPos(double deg){
         return new TurretSetPosition(turret, deg);
     }

@@ -26,8 +26,7 @@ public class ServoTestOpMode extends LinearOpMode {
         AnalogInput encoderLR = hardwareMap.get(AnalogInput.class, "encoderLR");
         AnalogInput encoderRR = hardwareMap.get(AnalogInput.class, "encoderRR");
 
-        // Bulk caching: AUTO reads all of a hub's sensors in one transfer, and reads
-        // again by itself when the same value is read a second time
+        // bulk reads, AUTO mode
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }

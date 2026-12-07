@@ -6,10 +6,7 @@ import dev.nextftc.core.commands.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
-/**
- * Every loop, sets the shooter's target speed to whatever RPM the supplier gives (0 = off).
- * Never ends on its own. Meant to be a default command, e.g. fed by a gamepad button.
- */
+/** Shooter follows the supplier's RPM every loop (0 = off). Never ends; default command. */
 public class ShooterFollowRPM extends Command {
     private final ShooterSubsystem shooter;
     private final DoubleSupplier rpm;

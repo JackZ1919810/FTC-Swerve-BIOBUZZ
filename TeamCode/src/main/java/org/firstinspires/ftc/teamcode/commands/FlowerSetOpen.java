@@ -4,11 +4,7 @@ import dev.nextftc.core.commands.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem;
 
-/**
- * Opens (true) or closes (false) the flower intake and finishes immediately.
- * The servo stays there until the next command. Meant for Autonomous, where the state
- * should be said outright instead of depending on what it was before (like FlowerToggle does).
- */
+/** Flower open (true) / closed (false). Instant; for Auto (explicit state, unlike FlowerToggle). */
 public class FlowerSetOpen extends Command {
     private final FlowerIntakeSubsystem flower;
     private final boolean open;

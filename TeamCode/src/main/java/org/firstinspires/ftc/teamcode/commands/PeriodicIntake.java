@@ -8,12 +8,12 @@ public class PeriodicIntake extends Command{
     private final double power;
     private final boolean leftOnly;
 
-    //constructor: both motors
+    // both motors
     public PeriodicIntake (IntakeSubsystem intake, double power){
         this(intake, power, false);
     }
 
-    // leftOnly true = only the left motor runs (normal intake), false = both (shooter feed, outtake)
+    // leftOnly = left motor only
     public PeriodicIntake (IntakeSubsystem intake, double power, boolean leftOnly){
         this.intake = intake;
         this.power = power;

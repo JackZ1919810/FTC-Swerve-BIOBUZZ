@@ -11,11 +11,9 @@ import dev.nextftc.core.subsystems.Subsystem;
 import dev.nextftc.core.commands.utility.NullCommand;
 
 /*
- * Two intake motors, "intakeL" and "intakeR".
- *   setPower(power, true)   left motor only, the right motor stopped: normal intake
- *   setPower(power)         both motors: shooter feed and outtake
- * The power and which motors run are always set together, so a mode left over from an earlier
- * command can't stick.
+ * Intake motors "intakeL" / "intakeR"
+ *   setPower(power, true)   left only: normal intake
+ *   setPower(power)         both: shooter feed, outtake
  */
 public class IntakeSubsystem implements Subsystem{
 
@@ -25,8 +23,8 @@ public class IntakeSubsystem implements Subsystem{
     private boolean isInitialized = false;
 
     private double targetPower = 0.0;
-    private boolean leftOnly = false;          // true = only the left motor runs, the right one gets 0
-    private double lastPower = Double.NaN;     // what was last sent (NaN = nothing sent yet)
+    private boolean leftOnly = false;          // right motor gets 0
+    private double lastPower = Double.NaN;     // NaN = nothing sent yet
     private boolean lastLeftOnly = false;
 
     public IntakeSubsystem (HardwareMap hardwareMap) {
@@ -55,7 +53,7 @@ public class IntakeSubsystem implements Subsystem{
 
         targetPower = 0;
         leftOnly = false;
-        lastPower = Double.NaN;   // send on the first loop
+        lastPower = Double.NaN;
         lastLeftOnly = false;
         isInitialized = true;
     }
@@ -64,8 +62,7 @@ public class IntakeSubsystem implements Subsystem{
     public void periodic(){
         if (!isInitialized) return;
 
-        // Resend when the power OR the mode changes: going from the feed (both motors) to the normal
-        // intake (left only) must stop the right motor, even if the power stays the same
+        // resend on power or mode change (mode alone must stop the right motor)
         if (targetPower != lastPower || leftOnly != lastLeftOnly){
             motorL.setPower(targetPower);
             motorR.setPower(leftOnly ? 0.0 : targetPower);
@@ -74,12 +71,12 @@ public class IntakeSubsystem implements Subsystem{
         }
     }
 
-    /** Both motors at this power (shooter feed, outtake). -1..1 */
+    /** Both motors, -1..1. */
     public void setPower(double power){
         setPower(power, false);
     }
 
-    /** leftOnly = true: the left motor at this power and the right motor stopped (normal intake). false = both. */
+    /** leftOnly: left at power, right stopped. */
     public void setPower(double power, boolean leftOnly){
         targetPower = Range.clip(power, -1.0,1.0);
         this.leftOnly = leftOnly;
@@ -93,7 +90,6 @@ public class IntakeSubsystem implements Subsystem{
         return targetPower;
     }
 
-    /** True while only the left motor is asked to run. */
     public boolean isLeftOnly(){
         return leftOnly;
     }

@@ -13,13 +13,7 @@ public class SwerveModuleState {
         this(0, new Rotation2d(0));
     }
 
-    /**
-     * Minimize the change in heading the desired swerve module state would require by potentially
-     * reversing the direction the wheel spins.
-     *
-     * @param currentAngle The current angle of the module.
-     * @return The optimized state.
-     */
+    /** Smallest steering change, reversing the wheel if shorter. */
     public static SwerveModuleState optimize(SwerveModuleState desiredState, Rotation2d currentAngle) {
         Rotation2d delta = desiredState.angle.minus(currentAngle);
         if (Math.abs(delta.getRadians()) > Math.PI / 2.0) {

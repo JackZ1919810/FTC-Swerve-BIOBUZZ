@@ -11,8 +11,7 @@ import java.util.function.DoubleSupplier;
 import dev.nextftc.core.commands.Command;
 public class TurretFollowStickTest extends Command{
 
-    //limit the speed of the turret by limiting the loop time
-    private static final double Max_Loop_Seconds = 0.1;
+    private static final double Max_Loop_Seconds = 0.1;   // dt cap
 
     private final TurretSubsystem turret;
     private final DoubleSupplier stick;
@@ -44,9 +43,9 @@ public class TurretFollowStickTest extends Command{
         double nextDeg = turret.getTargetDeg() + u * SubsystemConstants.TurretWrapTestDegPerSec * dt;
 
         if (wrapEnabled.getAsBoolean()) {
-            turret.setTargetDirection(nextDeg);     // normalized, then the closest reachable position
+            turret.setTargetDirection(nextDeg);     // wraps
         } else {
-            turret.setTargetDeg(nextDeg);           // clamped at the limits
+            turret.setTargetDeg(nextDeg);           // clamps
         }
     }
 
@@ -55,11 +54,8 @@ public class TurretFollowStickTest extends Command{
         return false;
     }
 
-    /*
-    no stop() here: the turret holds wherever the stick left it
-     */
+    // no stop(): holds where the stick left it
 
-    /** The last stick value read, for telemetry. */
     public double getStick() {
         return lastStick;
     }

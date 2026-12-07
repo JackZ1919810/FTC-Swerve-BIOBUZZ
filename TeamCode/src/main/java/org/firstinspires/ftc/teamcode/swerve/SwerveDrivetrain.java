@@ -12,7 +12,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.constants.DrivetrainConstants;
 import org.firstinspires.ftc.teamcode.constants.FieldConstants;
-import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 import org.firstinspires.ftc.teamcode.util.ChassisSpeeds;
 import org.firstinspires.ftc.teamcode.util.Path;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
@@ -43,8 +42,8 @@ public class SwerveDrivetrain implements Subsystem {
     private SparkFunOTOS otos;
     private boolean isInitialized = false;
     private Pose2d pose = new Pose2d(0,0,0);
-    private boolean poseKnown = false;                       // true once setPose put the robot in the field frame
-    private Rotation2d driverForward = new Rotation2d(0);    // field heading the driver calls "forward"
+    private boolean poseKnown = false;                       // set by setPose
+    private Rotation2d driverForward = new Rotation2d(0);    // driver's "forward", field heading
     private Path overlayPath;
     private Translation2d overlayTarget;
     private double overlayCrossTrack;
@@ -86,7 +85,7 @@ public class SwerveDrivetrain implements Subsystem {
         otos.setLinearUnit(DistanceUnit.METER);
         otos.setAngularUnit(AngleUnit.RADIANS);
 
-        // Sensor position from the robot center (x forward, y left), so the OTOS reports the robot center
+        // sensor offset (x forward, y left): reports the robot center
         SparkFunOTOS.Pose2D offset = new SparkFunOTOS.Pose2D(
                 FieldConstants.OtosForwardIn * Pose2d.METERS_PER_INCH,
                 FieldConstants.OtosLeftIn * Pose2d.METERS_PER_INCH, 0);
@@ -103,7 +102,7 @@ public class SwerveDrivetrain implements Subsystem {
     public void periodic() {
         if (!isInitialized) return;
 
-        // One I2C read for position, velocity and acceleration
+        // one I2C read: pos, vel, acc
         otos.getPosVelAcc(otosPos, otosVel, otosAcc);
         pose = new Pose2d(otosPos.x, otosPos.y, new Rotation2d(otosPos.h));
         fieldVelocity = new ChassisSpeeds(otosVel.x, otosVel.y, otosVel.h);
@@ -122,7 +121,6 @@ public class SwerveDrivetrain implements Subsystem {
 
     public void drive(ChassisSpeeds speeds) {
         SwerveModuleState[] states = kinematics.toSwerveModuleStates(speeds);
-        // Desaturate based on the physical max speed
         SwerveDriveKinematics.desaturateWheelSpeeds(states, DrivetrainConstants.MAX_SPEED_MPS);
 
         leftFront.setDesiredState(states[0]);
@@ -133,11 +131,7 @@ public class SwerveDrivetrain implements Subsystem {
         lastDesiredStates = states;
     }
 
-    /**
-     * X-lock: every wheel points at the robot center (an X seen from above), drive speed 0.
-     * A push from any direction makes at least two wheels scrub sideways, and turning makes all four scrub,
-     * so the robot is hard to move. Call it every loop while the lock is wanted; drive() again to leave it.
-     */
+    /** X-lock: wheels toward the center, speed 0. Call every loop; drive() leaves it. */
     public void lock() {
         SwerveModuleState[] states = new SwerveModuleState[] {
                 new SwerveModuleState(0.0, Rotation2d.fromDegrees(45)),    // left front
@@ -151,8 +145,7 @@ public class SwerveDrivetrain implements Subsystem {
         leftRear.setDesiredState(states[2]);
         rightRear.setDesiredState(states[3]);
 
-        // With the sticks idle, the kinematics keeps the last headings it gave. Make those the X,
-        // so letting go of the lock with the sticks idle leaves the wheels in the X until the driver moves
+        // idle sticks keep the last headings: stay in the X after release
         kinematics.resetHeadings(states[0].angle, states[1].angle, states[2].angle, states[3].angle);
 
         lastDesiredStates = states;
@@ -181,33 +174,32 @@ public class SwerveDrivetrain implements Subsystem {
         poseKnown = false;
     }
 
-    /** Measured robot velocity from the OTOS (m/s, rad/s). Used for "has it stopped?" checks. */
+    /** OTOS velocity (m/s, rad/s). */
     public ChassisSpeeds getFieldVelocity() {
         return fieldVelocity;
     }
 
-    /** True once setPose has put the robot in the field frame (and resetPose hasn't undone it). */
+    /** setPose called, no resetPose since. */
     public boolean isPoseKnown() {
         return poseKnown;
     }
 
-    /** Sets the field heading the driver calls "forward" for driver-centric drive. */
     public void setDriverForward(Rotation2d fieldHeading) {
         driverForward = fieldHeading;
     }
 
-    /** "Forward" becomes the way the robot faces now. Replaces resetPose() for TeleOp. */
+    /** Forward = current facing (pose kept). */
     public void resetDriverForward() {
         driverForward = getPose().getHeading();
     }
 
-    /** Field-centric drive measured from the driver's forward instead of field +X. */
+    /** Field-centric from the driver's forward, not +X. */
     public void driveDriverCentric(ChassisSpeeds driverSpeeds) {
         drive(ChassisSpeeds.fromFieldRelativeSpeeds(
                 driverSpeeds.vxMetersPerSecond,
                 driverSpeeds.vyMetersPerSecond,
                 driverSpeeds.omegaRadiansPerSecond,
-                getPose().getHeading().minus(driverForward)   // robot heading seen from the driver
+                getPose().getHeading().minus(driverForward)
         ));
     }
 
@@ -228,11 +220,11 @@ public class SwerveDrivetrain implements Subsystem {
 
         TelemetryPacket packet = new TelemetryPacket();
 
-        // AdvantageScope Odometry: [x, y, rotation] (units: meters, radians)
+        // AdvantageScope: [x, y, rot] (m, rad)
         packet.put("Odometry", String.format(java.util.Locale.US, "[%.3f, %.3f, %.3f]", 
                 pose.x, pose.y, pose.heading.getRadians()));
 
-        // AdvantageScope Swerve States: [angle1, velocity1, angle2, velocity2, ...]
+        // AdvantageScope: [angle1, vel1, angle2, vel2, ...]
         packet.put("RealStates", String.format(java.util.Locale.US, "[%.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f]",
                 currentStates[0].angle.getRadians(), currentStates[0].speedMetersPerSecond,
                 currentStates[1].angle.getRadians(), currentStates[1].speedMetersPerSecond,
@@ -247,8 +239,7 @@ public class SwerveDrivetrain implements Subsystem {
                 lastDesiredStates[3].angle.getRadians(), lastDesiredStates[3].speedMetersPerSecond
         ));
 
-
-        // Draw on Dashboard Field
+        // Dashboard field
         Canvas fieldOverlay = packet.fieldOverlay();
         double xInches = pose.x * 39.3701;
         double yInches = pose.y * 39.3701;

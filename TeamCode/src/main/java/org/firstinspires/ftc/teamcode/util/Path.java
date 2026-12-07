@@ -3,23 +3,20 @@ package org.firstinspires.ftc.teamcode.util;
 import java.util.ArrayList;
 import java.util.List;
 
-/** This will be the path drawer class, straight segments between waypoints.
- * units are in meters and radians.
-  */
+/** Straight segments between waypoints (m, rad). */
 public class Path {
-    private static final double MIN_SEGMENT_M = 0.001; // merge points closer than 1mm
+    private static final double MIN_SEGMENT_M = 0.001; // merge closer points
 
     private final Pose2d[] points;
-    private final double[] cumLength; //cumulative length: distance along the path to each point
+    private final double[] cumLength; // distance to each point
     private final double totalLength;
 
-    //class constructor: conver the list into usable variable
     public Path(Pose2d... waypoints) {
         List<Pose2d> kept = new ArrayList<>();
         for (Pose2d p : waypoints) {
             Pose2d last = kept.isEmpty() ? null : kept.get(kept.size() - 1);
             if (last != null && Math.hypot(p.x - last.x, p.y - last.y) < MIN_SEGMENT_M) {
-                kept.set(kept.size() - 1, p);  // same spot: keep the later heading
+                kept.set(kept.size() - 1, p);  // same spot: later heading wins
             } else {
                 kept.add(p);
             }
@@ -33,26 +30,24 @@ public class Path {
         totalLength = cumLength[points.length - 1];
     }
 
-    //helper functions
     public int numSegments() { return points.length - 1; }
     public double getTotalLength() {return totalLength; }
     public Pose2d getEnd() { return points[points.length - 1]; }
     public Translation2d xy(int i) { return new Translation2d(points[i].x, points[i].y); }
 
-
-    /** Determine which segment that distance s falls on */
+    /** Segment containing s. */
     private int segmentAt(double s) {
         int i = 0;
         while (i < numSegments() - 1 && cumLength[i + 1] < s) i++;
         return  i;
     }
 
-    /** Determine how far along segment i distance s is with a fraction */
+    /** Fraction of segment i at s. */
     private double fractionAt(int i, double s){
         return (s - cumLength[i]) / (cumLength[i + 1] - cumLength[i]);
     }
 
-    /** The point on the path at distance s from the start */
+    /** Point at distance s. */
     public Translation2d pointAt(double s){
         if (numSegments() == 0) return  xy(0);
         s = Math.max(0, Math.min(totalLength, s));
@@ -60,7 +55,7 @@ public class Path {
         return xy(i).plus(xy(i + 1).minus(xy(i)).times(fractionAt(i, s)));
     }
 
-    /** The heading at distance s,turning the short way between waypoint headings. */
+    /** Heading at s, short way between waypoints. */
     public double headingAt(double s) {
         if (numSegments() == 0) return points[0].heading.getRadians();
         s = Math.max(0, Math.min(totalLength, s));
@@ -69,7 +64,7 @@ public class Path {
         return new Rotation2d(points[i].heading.getRadians() + fractionAt(i, s) * turn).getRadians();
     }
 
-    /** Closest point on the path to the robot, searching segment startSeg and the next one */
+    /** Closest point, searching startSeg and the next. */
     public Projection projection(Translation2d robot, int startSeg){
         if (numSegments() == 0) return new Projection(0,0, robot.getDistance(xy(0)));
 
@@ -94,11 +89,10 @@ public class Path {
         return new Projection(s, bestSeg, bestDist);
     }
 
-    //the class we need to use for the path tracker
     public static class Projection {
-        public final double s; // meters along the path
-        public final int segment; // segment the closest point is on
-        public final double distance; // how far off the path the robot is
+        public final double s; // m along the path
+        public final int segment; 
+        public final double distance; // cross-track (m)
 
         Projection(double s, int segment, double distance){
             this.s = s;

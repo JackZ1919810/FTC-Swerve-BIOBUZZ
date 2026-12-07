@@ -7,12 +7,8 @@ import dev.nextftc.core.commands.Command;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 /**
- * Every loop, opens the shooter's blocker while the supplier says true and closes it otherwise.
- * Never ends on its own. Start it with schedule(), not as a default command.
- *
- * It does NOT require the shooter: ShooterFollowRPM (the shooter's default command) already does, and
- * NextFTC cancels a command when another one needing the same subsystem starts. This one only moves
- * the blocker, never the flywheel, so the two can run side by side.
+ * Blocker open while the supplier is true. Never ends; use schedule().
+ * No requirement on purpose: runs beside ShooterFollowRPM.
  */
 public class ShooterBlockerFollow extends Command {
     private final ShooterSubsystem shooter;
@@ -35,6 +31,6 @@ public class ShooterBlockerFollow extends Command {
 
     @Override
     public void stop(boolean interrupted) {
-        shooter.setServoPos(false);   // closed when the command ends
+        shooter.setServoPos(false);
     }
 }

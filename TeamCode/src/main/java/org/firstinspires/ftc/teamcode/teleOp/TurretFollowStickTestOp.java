@@ -20,24 +20,19 @@ import dev.nextftc.ftc.components.BulkReadComponent;
 @Disabled
 public class TurretFollowStickTestOp extends NextFTCOpMode {
 
-    //Subsystem & command setup
     private TurretSubsystem turret;
     private TurretFollowStickTest stickCommand;
 
-    //Enable the wrapping mode
     private boolean wrapEnabled = true;
 
     @Override
     public void onInit(){
-        //set up telemetry for FTC Dashboard
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        //constructor
         turret = new TurretSubsystem(hardwareMap);
 
         turret.initialize();
 
-        //Register subsystem component
         addComponents(
                 new SubsystemComponent(turret), BindingsComponent.INSTANCE, BulkReadComponent.INSTANCE
         );
@@ -50,11 +45,9 @@ public class TurretFollowStickTestOp extends NextFTCOpMode {
     public void onStartButtonPressed(){
         turret.center();
 
-        //set up default command for stick controlling the turn
         stickCommand = new TurretFollowStickTest(turret, () -> -gamepad1.right_stick_x, () -> wrapEnabled);
         turret.setDefaultCommand(stickCommand);
 
-        //One action per press commands
         Gamepads.gamepad1().b().whenBecomesTrue(() -> wrapEnabled = !wrapEnabled);
         Gamepads.gamepad1().a().whenBecomesTrue(() -> turret.center());
         Gamepads.gamepad1().y().whenBecomesTrue(() -> turret.setTargetDirection(180.0));
@@ -62,7 +55,6 @@ public class TurretFollowStickTestOp extends NextFTCOpMode {
 
     @Override
     public void onUpdate(){
-        //everything under onUpdate is for telemetry
         double targetDeg = turret.getTargetDeg();
         double servoPos = turret.getCommandPos();
         double rightServoPos = turret.getRightCommandPos();
@@ -85,8 +77,7 @@ public class TurretFollowStickTestOp extends NextFTCOpMode {
         telemetry.addData("Right", "p = %.4f   %.0f us", rightServoPos, pulseUs(rightServoPos));
         telemetry.addData("Right trim", "%.4f", TurretSubsystem.rightTrim());
         telemetry.addData("Zero", TurretSubsystem.getZeroStatus());
-        // When the turret is still, measured should match commanded. Opposite movement = flip that
-        // servo's TurretXFeedbackReversed; a constant gap = recalibrate its feedback center
+        // at rest cmd = measured; opposite motion = flip FeedbackReversed, constant gap = recalibrate center
         telemetry.addData("Left cmd / measured", "%.4f / %.4f", servoPos, turret.getMeasuredLeftPos());
         telemetry.addData("Right cmd / measured", "%.4f / %.4f", rightServoPos, turret.getMeasuredRightPos());
 

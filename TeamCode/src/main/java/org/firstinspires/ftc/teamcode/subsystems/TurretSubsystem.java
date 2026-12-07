@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PwmControl;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.Range;
 
@@ -18,7 +17,7 @@ import dev.nextftc.core.subsystems.Subsystem;
 public class TurretSubsystem implements Subsystem {
 
     private static final PwmControl.PwmRange AxonPWMRange = SubsystemConstants.AxonPWMRange;
-    private static final double ZERO_FILTER = 0.2;   // 0..1: how fast the zero follows new readings during INIT
+    private static final double ZERO_FILTER = 0.2;   // 0..1, zero smoothing during INIT
     private final HardwareMap hardwareMap;
     private ServoImplEx turretLeft, turretRight;
     private AnalogInput feedbackLeft, feedbackRight;
@@ -35,12 +34,11 @@ public class TurretSubsystem implements Subsystem {
     private int lastCandidateCount = 0;
     private int unwindCount = 0;
 
-    // Hand-set zero. Static, so it survives switching OpModes (Auto -> TeleOp) and is cleared when the
-    // robot is power-cycled (the Robot Controller app restarts). Measured while the servos are limp,
-    // frozen at the first servo command, because from then on the Axons hold until power is cut
+    // Hand-set zero: static, survives Auto -> TeleOp, reset on power cycle.
+    // Locked at the first command (Axons hold from then on)
     private static boolean zeroLocked = false;
-    private static double zeroCenterPos = Double.NaN;   // left servo position with the turret facing forward
-    private static double zeroRightTrim = Double.NaN;   // right servo position minus left, at the same moment
+    private static double zeroCenterPos = Double.NaN;   // left pos, turret forward
+    private static double zeroRightTrim = Double.NaN;   // right pos - left pos
 
     public TurretSubsystem(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -58,7 +56,7 @@ public class TurretSubsystem implements Subsystem {
         turretLeft = hardwareMap.get(ServoImplEx.class, "turretLeft");
         turretRight = hardwareMap.get(ServoImplEx.class, "turretRight");
 
-        // setPwmRange only configures the port; no signal goes out until the first setPosition
+        // no signal until the first setPosition
         turretLeft.setPwmRange(AxonPWMRange);
         turretRight.setPwmRange(AxonPWMRange);
 
@@ -83,14 +81,12 @@ public class TurretSubsystem implements Subsystem {
     public void periodic(){
         if (!isInitialized) return;
 
-        // Feedback wires, every loop (part of the bulk read). Before the first command the servos are
-        // limp, so this is wherever the drive team pointed the turret by hand: straight forward
+        // servos limp until the first command: reading = hand-set forward
         readFeedback();
         if (!zeroLocked) updateZero();
 
         if (Double.isNaN(targetDeg)) return;
 
-        // First command since power-on: freeze the zero, because the servos hold from now on
         zeroLocked = true;
 
         double leftPos = degToPos(targetDeg);
@@ -100,7 +96,7 @@ public class TurretSubsystem implements Subsystem {
             lastLeftPos = leftPos;
         }
 
-        // Both servos drive the same gear, so the right one follows the left one
+        // same gear: right follows left
         double rightPos = Range.clip(leftPos + rightTrim(), 0.0, 1.0);
 
         if (rightPos != lastRightPos){
@@ -118,7 +114,7 @@ public class TurretSubsystem implements Subsystem {
                 SubsystemConstants.TurretRightFeedbackCenterDeg, SubsystemConstants.TurretRightFeedbackReversed);
     }
 
-    /** Low-pass filter the readings, so one noisy sample doesn't become the zero. */
+    /** Low-pass filtered zero. */
     private void updateZero() {
         double trim = measuredRightPos - measuredLeftPos;
         if (Double.isNaN(zeroCenterPos)) {
@@ -130,11 +126,7 @@ public class TurretSubsystem implements Subsystem {
         }
     }
 
-    /**
-     * Servo position (this subsystem's setPosition scale) from a feedback voltage.
-     * Feedback angle = volts / max volts * 360; position = 0.5 + (angle - center) / range,
-     * with the difference wrapped to -180..180. Center = the feedback angle at position 0.5.
-     */
+    /** Feedback volts -> servo pos: angle = V / Vmax * 360; pos = 0.5 + wrap(angle - center) / range. */
     public static double feedbackToPos(double volts, double maxVolts, double centerDeg, boolean reversed) {
         double angle = volts / maxVolts * 360.0;
         double fromCenter = normalizeDeg(angle - centerDeg);
@@ -142,12 +134,12 @@ public class TurretSubsystem implements Subsystem {
         return 0.5 + fromCenter / SubsystemConstants.TurretServoRangeDeg;
     }
 
-    /** Left servo position with the turret facing forward: the hand-set zero, or the constant. */
+    /** Left pos, turret forward: hand-set zero or constant. */
     public static double centerPos() {
         return useZero() ? zeroCenterPos : SubsystemConstants.TurretCenterPos;
     }
 
-    /** Right servo position minus left: the hand-set zero, or the constant. */
+    /** Right pos - left pos: hand-set zero or constant. */
     public static double rightTrim() {
         return useZero() ? zeroRightTrim : SubsystemConstants.TurretRightTrim;
     }
@@ -156,39 +148,38 @@ public class TurretSubsystem implements Subsystem {
         return SubsystemConstants.TurretZeroFromFeedback && !Double.isNaN(zeroCenterPos);
     }
 
-    /** Turret degrees for the full servo travel (position 0 -> 1): 350 * 1.3 = 455. */
+    /** Turret deg per full servo travel (350 * 1.3 = 455). */
     private static double degPerPos() {
         return SubsystemConstants.TurretServoRangeDeg * SubsystemConstants.TurretGearRatio;
     }
 
-    /** Lowest turret angle: the limit, or less if a servo would run out of travel first. */
+    /** Lowest reachable angle: limit or servo travel. */
     public static double minDeg() {
-        double lowestLeftPos = Math.max(0.0, -rightTrim());      // right = left + trim must stay >= 0
+        double lowestLeftPos = Math.max(0.0, -rightTrim());      // keeps right >= 0
         return Math.max(SubsystemConstants.TurretMinDeg, (lowestLeftPos - centerPos()) * degPerPos());
     }
 
-    /** Highest turret angle: the limit, or less if a servo would run out of travel first. */
+    /** Highest reachable angle: limit or servo travel. */
     public static double maxDeg() {
-        double highestLeftPos = Math.min(1.0, 1.0 - rightTrim()); // right = left + trim must stay <= 1
+        double highestLeftPos = Math.min(1.0, 1.0 - rightTrim()); // keeps right <= 1
         return Math.min(SubsystemConstants.TurretMaxDeg, (highestLeftPos - centerPos()) * degPerPos());
     }
 
-    /** True when the reach covers a full circle, so every direction has an angle to aim with. */
+    /** Reach covers a full circle. */
     public static boolean reachesEveryDirection() {
         return maxDeg() - minDeg() >= 360.0;
     }
 
-    /** Where the zero comes from right now. */
     public static String getZeroStatus() {
         if (!useZero()) return "CONSTANTS (SubsystemConstants)";
         return zeroLocked ? "LOCKED (hand-set this power-on)" : "MEASURING: point the turret straight forward";
     }
 
-    // utility functions: math functions
+    // ----- math -----
 
     public static double clipToLimits (double deg){
         double lo = minDeg();
-        double hi = Math.max(lo, maxDeg());   // never let the range turn inside out
+        double hi = Math.max(lo, maxDeg());   // never inside out
         return Range.clip(deg, lo, hi);
     }
 
@@ -201,71 +192,55 @@ public class TurretSubsystem implements Subsystem {
         return Range.clip(pos, 0, 1);
     }
 
+    /** Angles for a direction (a - 360, a, a + 360) within [minDeg, maxDeg]. */
     public static double[] reachablePositions(double directionDeg, double minDeg, double maxDeg){
-        //find the normalized a
         double a = normalizeDeg(directionDeg);
 
-        //construct an empty list and its length counter
         double[] found = new double[3];
         int count = 0;
 
-        //construct a list for three calculated candidates
         double[] candidates = {a - 360.0, a, a + 360.0};
 
-        //for loop to figure out which candidates are in the reachable range
         for (int i = 0; i < candidates.length; i++){
             double candidate = candidates[i];
             if (candidate >= minDeg && candidate <= maxDeg) {
-                //add the candidate in the range into the empty list
                 found[count] = candidate;
                 count = count + 1;
             }
         }
 
-        //copy the "found" list, with "count" number of objects, and return
         return Arrays.copyOf(found,count);
     }
 
-    //utility functions: setting positions
+    // ----- setting positions -----
 
-    /** this is a direct set position, no wrapping mechanism will be called if use this */
+    /** Direct angle, no wrapping. */
     public void setTargetDeg (double deg){
         if (Double.isNaN(deg)) return;
         targetDeg = clipToLimits(deg);
     }
 
-    /** this is the setting position by imputing a direction, have the complete algorithm in part 7 of my math note*/
+    /** Direction -> closest reachable angle (math note, part 7). */
     public void setTargetDirection(double directionDeg){
         if (Double.isNaN(directionDeg)) return;
 
-        //normalize the input deg
         double direction = normalizeDeg(directionDeg);
-
-        //find the current position
         double current = getTargetDeg();
-
-        //find the candidates (inside the limits AND inside both servos' travel)
         double[] candidates = reachablePositions(directionDeg, minDeg(), maxDeg());
 
-        //for caching
         lastDirectionDeg = direction;
         lastCandidateCount = candidates.length;
 
-        //this prevents the turret doing random things when there is no candidate
-        if(candidates.length == 0) return;
+        if(candidates.length == 0) return;   // none reachable: hold
 
-        //picking the best candidate
         double best = candidates[0];
         for (int i = 0; i < candidates.length; i++){
             double candidate = candidates[i];
-
-            //compare each candidate with the best one, if it's closer, then replace the last best one
             if(Math.abs(candidate - current) < Math.abs(best - current)){
                 best = candidate;
             }
         }
 
-        //counting times when we unwind the cable
         if(Math.abs(best - current) > 180.0) unwindCount++;
 
         setTargetDeg(best);
@@ -275,7 +250,8 @@ public class TurretSubsystem implements Subsystem {
         setTargetDeg(0.0);
     }
 
-    //utility functions: reading
+    // ----- reading -----
+
     public double getTargetDeg(){
         return Double.isNaN(targetDeg) ? 0.0 : targetDeg;
     }
@@ -284,17 +260,16 @@ public class TurretSubsystem implements Subsystem {
         return lastLeftPos;
     }
 
-    /** The last position sent to the right servo. */
     public double getRightCommandPos(){
         return lastRightPos;
     }
 
-    /** Left servo position read from its feedback wire this loop (same scale as getCommandPos). */
+    /** From the feedback wire, this loop. */
     public double getMeasuredLeftPos(){
         return measuredLeftPos;
     }
 
-    /** Right servo position read from its feedback wire this loop (same scale as getRightCommandPos). */
+    /** From the feedback wire, this loop. */
     public double getMeasuredRightPos(){
         return measuredRightPos;
     }

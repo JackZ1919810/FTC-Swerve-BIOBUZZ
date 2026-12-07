@@ -11,20 +11,16 @@ import dev.nextftc.core.commands.Command;
 import dev.nextftc.core.commands.utility.NullCommand;
 import dev.nextftc.core.subsystems.Subsystem;
 
-/**
- * Flower intake: one servo that opens or closes on a command and stays there until the next one.
- * Nothing is sent until the first command, so it doesn't move during INIT.
- * The open / closed positions are in SubsystemConstants (Dashboard).
- */
+/** Flower intake servo: holds open / closed until the next command. Silent until the first one. */
 public class FlowerIntakeSubsystem implements Subsystem {
     private final HardwareMap hardwareMap;
     private Command defaultCommand = new NullCommand();
     private ServoImplEx flower;
     private boolean isInitialized = false;
 
-    private boolean flowerCommanded = false;      // false until the first setOpen
+    private boolean flowerCommanded = false;
     private boolean flowerOpen = false;
-    private double lastFlowerPos = Double.NaN;    // what was last sent to the servo
+    private double lastFlowerPos = Double.NaN;
     private static final PwmControl.PwmRange AxonPWMRange = SubsystemConstants.AxonPWMRange;
 
     public FlowerIntakeSubsystem (HardwareMap hardwareMap){
@@ -62,12 +58,9 @@ public class FlowerIntakeSubsystem implements Subsystem {
         updateFlower();
     }
 
-    /**
-     * Sends the servo position, only when it changes. The positions are read every loop,
-     * so a Dashboard change moves the servo right away.
-     */
+    /** Sends on change only; picks up Dashboard edits live. */
     private void updateFlower() {
-        if (!flowerCommanded) return;   // never asked: send nothing
+        if (!flowerCommanded) return;
         double pos = flowerOpen ? SubsystemConstants.FlowerOpenPos : SubsystemConstants.FlowerClosedPos;
         if (pos != lastFlowerPos) {
             flower.setPosition(pos);
@@ -75,20 +68,18 @@ public class FlowerIntakeSubsystem implements Subsystem {
         }
     }
 
-    // ----- Abilities that commands can use -----
+    // ----- for commands -----
 
-    /** true = open, false = closed. The servo holds it until the next command. */
     public void setOpen(boolean open) {
         flowerOpen = open;
         flowerCommanded = true;
     }
 
-    /** Open if it's closed, closed if it's open. Never commanded counts as closed, so the first toggle opens. */
+    /** First toggle opens. */
     public void toggle() {
         setOpen(!isOpen());
     }
 
-    /** True once told to open (closed or never commanded = false). */
     public boolean isOpen() {
         return flowerCommanded && flowerOpen;
     }

@@ -20,7 +20,6 @@ public class ForwardAuto extends NextFTCOpMode {
         drivetrain = new SwerveDrivetrain(hardwareMap);
         drivetrain.initialize();
         
-        // Register the drivetrain so it is initialized and updated by the scheduler
         addComponents(new SubsystemComponent(drivetrain), BulkReadComponent.INSTANCE);
         
         telemetry.addData("Status", "Initialized");
@@ -29,12 +28,10 @@ public class ForwardAuto extends NextFTCOpMode {
 
     @Override
     public void onStartButtonPressed() {
-        // Target: 12 inches forward (positive X)
-        // 12 inches = 0.3048 meters
+        // 12 in forward (+X)
         double targetX = 12.0 * 0.0254; 
         Pose2d targetPose = new Pose2d(targetX, 0, new Rotation2d(0));
 
-        // Schedule the command to run until completion using default PID constants
         new PIDToPosition(drivetrain, targetPose).schedule();
     }
 

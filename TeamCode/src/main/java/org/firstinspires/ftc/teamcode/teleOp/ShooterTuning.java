@@ -24,7 +24,6 @@ public class ShooterTuning extends NextFTCOpMode {
     private static final double TRIGGER_THRESHOLD = 0.5;
     private ShooterSubsystem shooter;
     private IntakeSubsystem intake;
-    private boolean ShooterIdle = false;
     private double selectedRPM = SubsystemConstants.defaultRPM;
 
     @Override
@@ -63,9 +62,11 @@ public class ShooterTuning extends NextFTCOpMode {
         telemetry.addData("State", shootHeld() ? "SHOOTING" : "IDLE");
         telemetry.addData("Selected RPM", "%.0f  (max %.0f)", selectedRPM, shooter.getMaxRPM());
         telemetry.addData("Target RPM", "%.0f", shooter.getTargetRPM());
-        telemetry.addData(" RPM", "%.0f", shooter.getLeftRPM());
+        telemetry.addData(" RPM", "%.0f", shooter.getRPM());
 
-        telemetry.addData("Encoders", shooter.hasEncoderMismatch() ? "MISMATCH: check cables / directions" : "OK");
+        if (shooter.hasLeftMotor()) {
+            telemetry.addData("Encoders", shooter.hasEncoderMismatch() ? "MISMATCH: check cables / directions" : "OK");
+        }
         telemetry.addData("Battery (V)", "%.2f", shooter.getBatteryVoltage());
         telemetry.addData("Voltage scale", "x%.3f  (tuned at %.1f V%s)", shooter.getVoltageScale(),
                 SubsystemConstants.TunedBatteryVolts, SubsystemConstants.VoltageCompensation ? "" : ", OFF");
@@ -86,7 +87,7 @@ public class ShooterTuning extends NextFTCOpMode {
     }
 
     private void changeRPM(double delta) {
-        // Range.clip needs min <= max; if min were bigger, the result would jump between the two
+        // Range.clip needs min <= max
         double min = SubsystemConstants.MinRPM;
         double max = Math.max(min, shooter.getMaxRPM());
         selectedRPM = Range.clip(selectedRPM + delta, min, max);
