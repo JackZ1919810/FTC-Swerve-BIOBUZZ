@@ -85,7 +85,7 @@ public class ShooterSubsystem implements Subsystem {
         // setVelocity needs each motor's own encoder
         motorRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         motorRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        motorRight.setDirection(DcMotorSimple.Direction.REVERSE);   // + velocity = shooting direction
+        motorRight.setDirection(DcMotorSimple.Direction.FORWARD);   // + velocity = shooting direction
         if (hasLeft) {
             motorLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
             motorLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);

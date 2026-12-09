@@ -8,7 +8,7 @@ public class SubsystemConstants {
     // Intake
     public static double IntakePower = 1.0;
     public static double OuttakePower = -0.6;
-    public static double SlowIntakePower = 0.4;      // shooter feed, voltage-scaled
+    public static double SlowIntakePower = 0.5;      // shooter feed, voltage-scaled
 
     // Turret
     public static final PwmControl.PwmRange AxonPWMRange =
@@ -32,7 +32,7 @@ public class SubsystemConstants {
     // Shooter
     public static double ShooterTicksPerRev = 28;   // 1:1 motor, not the SDK motor type
     public static double ShooterMaxRPM = 6000;
-    public static double defaultRPM = 3800;
+    public static double defaultRPM = 3000;
     public static double AutoSpinUpTimeout = 1.5;   // s, auto feeds anyway after this
     public static double RPMTolerance = 80;
     public static double ShooterRPMFilter = 0.3;     // 0..1, lower = smoother, 1 = off
@@ -56,11 +56,11 @@ public class SubsystemConstants {
 
     // Hub velocity PIDF, as tuned at TunedBatteryVolts. Start: F = 32767 / max tps, P = 0.1F, I = 0.1P
     public static boolean VoltageCompensation = true;   // PIDF + feed x TunedBatteryVolts / battery
-    public static double TunedBatteryVolts = 13.8;      // battery V when tuned; keep fixed
-    public static double RightShooterVelP = 2;
-    public static double RightShooterVelI = 0.1;
+    public static double TunedBatteryVolts = 13.54;      // battery V when tuned; keep fixed
+    public static double RightShooterVelP = 0.11;
+    public static double RightShooterVelI = 0.075;
     public static double RightShooterVelD = 0.0;
-    public static double RightShooterVelF = 13.8;
+    public static double RightShooterVelF = 11.0;
     public static double LeftShooterVelP = 2;
     public static double LeftShooterVelI = 0.1;
     public static double LeftShooterVelD = 0.0;
