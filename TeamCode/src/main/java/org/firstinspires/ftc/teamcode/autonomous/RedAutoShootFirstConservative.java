@@ -52,7 +52,7 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
         start = FieldConstants.startPose(true);
         drive.setPose(start);           
 
-        // turret silent during INIT (hand-set zero)
+        // turret silent during INIT: first command at START
         turret = new TurretSubsystem(hardwareMap);
         turret.initialize();
 
@@ -69,10 +69,8 @@ public class RedAutoShootFirstConservative extends NextFTCOpMode {
 
     @Override
     public void onWaitForStart() {
-        telemetry.addData("Turret zero", TurretSubsystem.getZeroStatus());
         telemetry.addData("Center / trim", "%.4f / %.4f", TurretSubsystem.centerPos(), TurretSubsystem.rightTrim());
-        telemetry.addData("Reach", "%.0f to %.0f deg  %s", TurretSubsystem.minDeg(), TurretSubsystem.maxDeg(),
-                TurretSubsystem.reachesEveryDirection() ? "OK" : "SHORT: some directions unreachable");
+        telemetry.addData("Reach", TurretSubsystem.reachStatus());
         telemetry.update();
     }
 

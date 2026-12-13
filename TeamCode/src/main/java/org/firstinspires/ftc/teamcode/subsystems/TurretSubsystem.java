@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 import dev.nextftc.core.commands.Command;
 import dev.nextftc.core.commands.utility.NullCommand;
@@ -17,7 +18,6 @@ import dev.nextftc.core.subsystems.Subsystem;
 public class TurretSubsystem implements Subsystem {
 
     private static final PwmControl.PwmRange AxonPWMRange = SubsystemConstants.AxonPWMRange;
-    private static final double ZERO_FILTER = 0.2;   // 0..1, zero smoothing during INIT
     private final HardwareMap hardwareMap;
     private ServoImplEx turretLeft, turretRight;
     private AnalogInput feedbackLeft, feedbackRight;
@@ -33,12 +33,6 @@ public class TurretSubsystem implements Subsystem {
     private double lastDirectionDeg = Double.NaN;
     private int lastCandidateCount = 0;
     private int unwindCount = 0;
-
-    // Hand-set zero: static, survives Auto -> TeleOp, reset on power cycle.
-    // Locked at the first command (Axons hold from then on)
-    private static boolean zeroLocked = false;
-    private static double zeroCenterPos = Double.NaN;   // left pos, turret forward
-    private static double zeroRightTrim = Double.NaN;   // right pos - left pos
 
     public TurretSubsystem(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -81,13 +75,9 @@ public class TurretSubsystem implements Subsystem {
     public void periodic(){
         if (!isInitialized) return;
 
-        // servos limp until the first command: reading = hand-set forward
-        readFeedback();
-        if (!zeroLocked) updateZero();
+        readFeedback();   // telemetry only
 
-        if (Double.isNaN(targetDeg)) return;
-
-        zeroLocked = true;
+        if (Double.isNaN(targetDeg)) return;   // servos limp until the first command
 
         double leftPos = degToPos(targetDeg);
 
@@ -105,25 +95,13 @@ public class TurretSubsystem implements Subsystem {
         }
     }
 
-    // ----- hand-set zero -----
+    // ----- feedback (telemetry and calibration only) -----
 
     private void readFeedback() {
         measuredLeftPos = feedbackToPos(feedbackLeft.getVoltage(), leftMaxVolts,
                 SubsystemConstants.TurretLeftFeedbackCenterDeg, SubsystemConstants.TurretLeftFeedbackReversed);
         measuredRightPos = feedbackToPos(feedbackRight.getVoltage(), rightMaxVolts,
                 SubsystemConstants.TurretRightFeedbackCenterDeg, SubsystemConstants.TurretRightFeedbackReversed);
-    }
-
-    /** Low-pass filtered zero. */
-    private void updateZero() {
-        double trim = measuredRightPos - measuredLeftPos;
-        if (Double.isNaN(zeroCenterPos)) {
-            zeroCenterPos = measuredLeftPos;
-            zeroRightTrim = trim;
-        } else {
-            zeroCenterPos += ZERO_FILTER * (measuredLeftPos - zeroCenterPos);
-            zeroRightTrim += ZERO_FILTER * (trim - zeroRightTrim);
-        }
     }
 
     /** Feedback volts -> servo pos: angle = V / Vmax * 360; pos = 0.5 + wrap(angle - center) / range. */
@@ -134,21 +112,17 @@ public class TurretSubsystem implements Subsystem {
         return 0.5 + fromCenter / SubsystemConstants.TurretServoRangeDeg;
     }
 
-    /** Left pos, turret forward: hand-set zero or constant. */
+    /** Left pos, turret forward. */
     public static double centerPos() {
-        return useZero() ? zeroCenterPos : SubsystemConstants.TurretCenterPos;
+        return SubsystemConstants.TurretCenterPos;
     }
 
-    /** Right pos - left pos: hand-set zero or constant. */
+    /** Right pos - left pos. */
     public static double rightTrim() {
-        return useZero() ? zeroRightTrim : SubsystemConstants.TurretRightTrim;
+        return SubsystemConstants.TurretRightTrim;
     }
 
-    private static boolean useZero() {
-        return SubsystemConstants.TurretZeroFromFeedback && !Double.isNaN(zeroCenterPos);
-    }
-
-    /** Turret deg per full servo travel (350 * 1.3 = 455). */
+    /** Turret deg per full servo travel (355 * 1.0 = 355). */
     private static double degPerPos() {
         return SubsystemConstants.TurretServoRangeDeg * SubsystemConstants.TurretGearRatio;
     }
@@ -165,14 +139,14 @@ public class TurretSubsystem implements Subsystem {
         return Math.min(SubsystemConstants.TurretMaxDeg, (highestLeftPos - centerPos()) * degPerPos());
     }
 
-    /** Reach covers a full circle. */
-    public static boolean reachesEveryDirection() {
-        return maxDeg() - minDeg() >= 360.0;
-    }
-
-    public static String getZeroStatus() {
-        if (!useZero()) return "CONSTANTS (SubsystemConstants)";
-        return zeroLocked ? "LOCKED (hand-set this power-on)" : "MEASURING: point the turret straight forward";
+    /** e.g. "-172.5 to 172.5 deg, blind 15 deg around 180". */
+    public static String reachStatus() {
+        double lo = minDeg();
+        double hi = maxDeg();
+        String reach = String.format(Locale.US, "%.1f to %.1f deg", lo, hi);
+        double blind = 360.0 - (hi - lo);
+        if (blind <= 0) return reach + ", full circle";
+        return reach + String.format(Locale.US, ", blind %.0f deg around %.0f", blind, normalizeDeg((lo + hi) / 2 + 180));
     }
 
     // ----- math -----
@@ -231,7 +205,19 @@ public class TurretSubsystem implements Subsystem {
         lastDirectionDeg = direction;
         lastCandidateCount = candidates.length;
 
-        if(candidates.length == 0) return;   // none reachable: hold
+        if (candidates.length == 0) {
+            // blind spot: the limit on the side we're on (no flip-flop when the aim jitters across 180)
+            double lo = minDeg();
+            double hi = maxDeg();
+            double toHi = Math.abs(hi - current);
+            double toLo = Math.abs(current - lo);
+            if (toHi == toLo) {   // e.g. centered: the angularly closer limit
+                toHi = Math.abs(normalizeDeg(direction - hi));
+                toLo = Math.abs(normalizeDeg(direction - lo));
+            }
+            setTargetDeg(toHi <= toLo ? hi : lo);
+            return;
+        }
 
         double best = candidates[0];
         for (int i = 0; i < candidates.length; i++){

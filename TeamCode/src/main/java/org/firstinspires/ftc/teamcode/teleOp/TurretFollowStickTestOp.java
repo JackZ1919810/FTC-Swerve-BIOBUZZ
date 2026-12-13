@@ -76,7 +76,6 @@ public class TurretFollowStickTestOp extends NextFTCOpMode {
         telemetry.addData("Left", "p = %.4f   %.0f us", servoPos, pulseUs(servoPos));
         telemetry.addData("Right", "p = %.4f   %.0f us", rightServoPos, pulseUs(rightServoPos));
         telemetry.addData("Right trim", "%.4f", TurretSubsystem.rightTrim());
-        telemetry.addData("Zero", TurretSubsystem.getZeroStatus());
         // at rest cmd = measured; opposite motion = flip FeedbackReversed, constant gap = recalibrate center
         telemetry.addData("Left cmd / measured", "%.4f / %.4f", servoPos, turret.getMeasuredLeftPos());
         telemetry.addData("Right cmd / measured", "%.4f / %.4f", rightServoPos, turret.getMeasuredRightPos());

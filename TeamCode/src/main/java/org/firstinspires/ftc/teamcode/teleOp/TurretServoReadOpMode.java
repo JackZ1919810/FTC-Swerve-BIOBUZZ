@@ -16,9 +16,9 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
  * (a signaled Axon resists until power-cycled).
  *   pos = 0.5 + wrap(angle - center) / TurretServoRangeDeg
  * Calibrate: servo at 0.5, power-cycle, press X (left) / B (right), copy the center to SubsystemConstants.
+ * Then point the turret straight forward by hand and copy TurretCenterPos / TurretRightTrim.
  */
 @TeleOp(name = "Turret Servo Read (No Power)")
-@Disabled
 public class TurretServoReadOpMode extends LinearOpMode {
     @Override
     public void runOpMode() {
@@ -63,6 +63,11 @@ public class TurretServoReadOpMode extends LinearOpMode {
             telemetry.addLine("--- Servo position (0 to 1) ---");
             telemetry.addData("Left", "%.4f", leftPos);
             telemetry.addData("Right", "%.4f", rightPos);
+
+            telemetry.addLine();
+            telemetry.addLine("--- Turret straight forward? Copy to SubsystemConstants ---");
+            telemetry.addData("TurretCenterPos", "%.4f", leftPos);
+            telemetry.addData("TurretRightTrim", "%.4f", rightPos - leftPos);
 
             telemetry.addLine();
             telemetry.addLine("--- Servo feedback ---");

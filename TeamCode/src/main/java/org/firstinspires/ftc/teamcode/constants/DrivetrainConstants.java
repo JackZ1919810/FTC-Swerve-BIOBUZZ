@@ -60,6 +60,16 @@ public class DrivetrainConstants {
     public static PathConstraints PATH_FAST = new PathConstraints(1.7, 0.50, 2.2, 6.0);    // untested
     public static PathConstraints PATH_MAX = new PathConstraints(2.0, 0.55, 3.0, 7.0);     // untested, ~no headroom
 
+    // Loop speed. Each hub write (setPower) costs about 1-3 ms, so skip the ones that change nothing.
+    // Compare with "Loop (ms)" in telemetry / Dashboard; 0 = send on any change (old behavior)
+    public static double DRIVE_WRITE_TOLERANCE = 0.005;   // drive motor power change to send (0.005 ~ 1 cm/s)
+    public static double STEER_WRITE_TOLERANCE = 0.005;   // steering servo power change to send (~0.7 deg of error at P 0.4)
+    public static double DASHBOARD_PERIOD_MS = 50;        // drivetrain Dashboard packet; 0 = every loop (AdvantageScope logging)
+    public static double TELEMETRY_PERIOD_MS = 100;       // TeleOp telemetry; the Driver Station only shows it every 250 ms
+    // OTOS I2C at 400 kHz instead of 100 kHz: the pose read takes about half as long. Applied at INIT;
+    // false puts the bus back to 100 kHz. Turn off if the pose starts jumping or reading 0
+    public static boolean OTOS_FAST_I2C = true;
+
     public static final DrivetrainPIDConstants autoPIDConstants = new DrivetrainPIDConstants(
             new PIDCoefficients(6.5, 0.0, 0.3), // translation
             new PIDCoefficients(7.0, 0.0, 0.2), // rotation

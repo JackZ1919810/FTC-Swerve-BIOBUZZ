@@ -53,7 +53,7 @@ public class BlueAutoShootFirstIdealV1 extends NextFTCOpMode {
         start = FieldConstants.startPose(false);
         drive.setPose(start);           
 
-        // turret silent during INIT (hand-set zero)
+        // turret silent during INIT: first command at START
         turret = new TurretSubsystem(hardwareMap);
         turret.initialize();
 

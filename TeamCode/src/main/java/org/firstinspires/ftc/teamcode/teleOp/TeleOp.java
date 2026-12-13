@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.commands.ShooterBlockerFollow;
 import org.firstinspires.ftc.teamcode.commands.ShooterFollowRPM;
 import org.firstinspires.ftc.teamcode.commands.SwerveDriveCommand;
 import org.firstinspires.ftc.teamcode.commands.TurretAimAtGoal;
+import org.firstinspires.ftc.teamcode.constants.DrivetrainConstants;
 import org.firstinspires.ftc.teamcode.constants.FieldConstants;
 import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem;
@@ -76,6 +77,7 @@ public class TeleOp extends NextFTCOpMode {
     private double selectedRPM = SubsystemConstants.defaultRPM;   // d-pad, table off
     private double tableTrimRPM = 0.0;                            // d-pad, table on
     private boolean readyRumbleArmed = true;
+    private long lastTelemetryNs = 0;
 
     @Override
     public void onInit() {
@@ -122,10 +124,9 @@ public class TeleOp extends NextFTCOpMode {
     public void onWaitForStart() {
         telemetry.addData("Alliance", redAlliance ? "RED" : "BLUE");
         telemetry.addData("Upward CELL", upCell == UpCell.UNKNOWN ? "NOT SET: D-pad toward it" : upCell.name());
-        telemetry.addData("Turret zero", TurretSubsystem.getZeroStatus());
         telemetry.addData("Center / trim", "%.4f / %.4f", TurretSubsystem.centerPos(), TurretSubsystem.rightTrim());
-        telemetry.addData("Reach", "%.0f to %.0f deg  %s", TurretSubsystem.minDeg(), TurretSubsystem.maxDeg(),
-                TurretSubsystem.reachesEveryDirection() ? "OK" : "SHORT: some directions unreachable");
+        telemetry.addData("Reach", TurretSubsystem.reachStatus());
+        telemetry.addData("OTOS I2C", drivetrain.getOtosBusSpeed());
         telemetry.update();
     }
 
@@ -170,6 +171,14 @@ public class TeleOp extends NextFTCOpMode {
     public void onUpdate() {
         updateReadyRumble();
 
+        // ~30 formatted lines to the DS and Dashboard is slow on the hub, and the DS only shows them
+        // every 250 ms anyway: build them every TELEMETRY_PERIOD_MS, not every loop
+        long now = System.nanoTime();
+        if (now - lastTelemetryNs < DrivetrainConstants.TELEMETRY_PERIOD_MS * 1e6) return;
+        lastTelemetryNs = now;
+
+        double loopMs = drivetrain.getLoopMs();
+        telemetry.addData("Loop", "%.1f ms  (%.0f Hz)", loopMs, 1000.0 / loopMs);
         Pose2d pose = drivetrain.getPose();
         telemetry.addData("X", "%.2f in", pose.getXInches());
         telemetry.addData("Y", "%.2f in", pose.getYInches());

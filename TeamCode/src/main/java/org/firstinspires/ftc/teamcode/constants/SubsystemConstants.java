@@ -8,24 +8,23 @@ public class SubsystemConstants {
     // Intake
     public static double IntakePower = 1.0;
     public static double OuttakePower = -0.6;
-    public static double SlowIntakePower = 0.5;      // shooter feed, voltage-scaled
+    public static double SlowIntakePower = 1.0;      // shooter feed, voltage-scaled
 
     // Turret
     public static final PwmControl.PwmRange AxonPWMRange =
             new PwmControl.PwmRange(500, 2500);
-    public static double TurretGearRatio = 1.3;         // turret deg per servo deg
-    public static double TurretServoRangeDeg = 350;     // Axon travel, pos 0 -> 1
-    public static double TurretCenterPos = 0.500;       // servo pos, turret forward
-    public static double TurretMinDeg = -200;           // wrap limits (hardware +-227.5)
-    public static double TurretMaxDeg = 200;
-    public static double TurretRightTrim = 0.0;         // right pos = left pos + trim (old mesh: -0.3956)
+    public static double TurretGearRatio = 1.0;         // turret deg per servo deg (1:1)
+    public static double TurretServoRangeDeg = 355;     // Axon travel, pos 0 -> 1; = range set in the Axon programmer
+    public static double TurretCenterPos = 0.500;       // left servo pos, turret forward (TurretServoReadOpMode)
+    public static double TurretMinDeg = -172.5;         // soft limits; Axon travel is +-177.5 at center 0.5
+    public static double TurretMaxDeg = 172.5;
+    public static double TurretRightTrim = 0.0;         // right pos = left pos + trim (TurretServoReadOpMode)
 
-    // Turret feedback: angle = V / Vmax * 360. Calibrate in TurretServoReadOpMode
+    // Turret feedback (telemetry + calibration): angle = V / Vmax * 360. Calibrate in TurretServoReadOpMode
     public static double TurretLeftFeedbackCenterDeg = 178;    // feedback angle at pos 0.5
     public static double TurretRightFeedbackCenterDeg = 178;
     public static boolean TurretLeftFeedbackReversed = true;   // reading drops toward pos 1
     public static boolean TurretRightFeedbackReversed = true;
-    public static boolean TurretZeroFromFeedback = true;       // hand-set zero at INIT; false = CenterPos + RightTrim
     public static double TurretStickDeadband = 0.05;
     public static double TurretWrapTestDegPerSec = 450;        // wrap test, full stick
 

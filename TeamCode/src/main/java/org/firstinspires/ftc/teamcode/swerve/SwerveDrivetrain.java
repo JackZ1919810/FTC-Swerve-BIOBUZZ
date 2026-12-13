@@ -3,8 +3,11 @@ package org.firstinspires.ftc.teamcode.swerve;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.canvas.Canvas;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.qualcomm.hardware.lynx.LynxI2cDeviceSynch;
 import com.qualcomm.hardware.sparkfun.SparkFunOTOS;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.I2cDeviceSynchImplOnSimple;
+import com.qualcomm.robotcore.hardware.I2cDeviceSynchSimple;
 import dev.nextftc.core.commands.Command;
 import dev.nextftc.core.commands.utility.NullCommand;
 import dev.nextftc.core.subsystems.Subsystem;
@@ -48,6 +51,13 @@ public class SwerveDrivetrain implements Subsystem {
     private Translation2d overlayTarget;
     private double overlayCrossTrack;
 
+    // Loop speed
+    private static final double LOOP_FILTER = 0.1;   // 0..1 smoothing of the loop time, lower = smoother
+    private long lastLoopNs = 0;
+    private double loopMs = Double.NaN;
+    private long lastDashboardNs = 0;
+    private String otosBusSpeed = "not set";
+
     private SwerveModuleState[] lastDesiredStates = new SwerveModuleState[] {
             new SwerveModuleState(), new SwerveModuleState(), new SwerveModuleState(), new SwerveModuleState()
     };
@@ -82,6 +92,7 @@ public class SwerveDrivetrain implements Subsystem {
     }
 
     private void configureOtos() {
+        setOtosBusSpeed(DrivetrainConstants.OTOS_FAST_I2C);
         otos.setLinearUnit(DistanceUnit.METER);
         otos.setAngularUnit(AngleUnit.RADIANS);
 
@@ -98,10 +109,54 @@ public class SwerveDrivetrain implements Subsystem {
         otos.resetTracking();
     }
 
+    /**
+     * Speed of the I2C bus the OTOS is on (the whole bus: any other device on it must handle 400 kHz too).
+     * The hub defaults to 100 kHz. Does nothing if the OTOS isn't on a hub I2C port.
+     */
+    private void setOtosBusSpeed(boolean fast) {
+        I2cDeviceSynchSimple client = otos.getDeviceClient();
+        if (client instanceof I2cDeviceSynchImplOnSimple) client = ((I2cDeviceSynchImplOnSimple) client).getSimple();
+        if (client instanceof LynxI2cDeviceSynch) {
+            ((LynxI2cDeviceSynch) client).setBusSpeed(fast ? LynxI2cDeviceSynch.BusSpeed.FAST_400K
+                                                           : LynxI2cDeviceSynch.BusSpeed.STANDARD_100K);
+            otosBusSpeed = fast ? "400 kHz" : "100 kHz";
+        } else {
+            otosBusSpeed = "not changed (" + client.getClass().getSimpleName() + ")";
+        }
+    }
+
     @Override
     public void periodic() {
         if (!isInitialized) return;
 
+        // Time between loops (this runs once per loop in every OpMode), smoothed
+        long now = System.nanoTime();
+        if (lastLoopNs != 0) {
+            double ms = (now - lastLoopNs) / 1e6;
+            if (ms < 1000) loopMs = Double.isNaN(loopMs) ? ms : loopMs + LOOP_FILTER * (ms - loopMs);
+        }
+        lastLoopNs = now;
+
+        update();
+
+        // Dashboard every DASHBOARD_PERIOD_MS, not every loop (string formatting is slow on the hub)
+        if (now - lastDashboardNs >= DrivetrainConstants.DASHBOARD_PERIOD_MS * 1e6) {
+            updateDashboard();
+            lastDashboardNs = now;
+        }
+    }
+
+    /** Smoothed time between loops (ms). NaN before the second loop. */
+    public double getLoopMs() {
+        return loopMs;
+    }
+
+    /** OTOS I2C bus speed set at INIT, for telemetry. */
+    public String getOtosBusSpeed() {
+        return otosBusSpeed;
+    }
+
+    private void update() {
         // one I2C read: pos, vel, acc
         otos.getPosVelAcc(otosPos, otosVel, otosAcc);
         pose = new Pose2d(otosPos.x, otosPos.y, new Rotation2d(otosPos.h));
@@ -115,8 +170,6 @@ public class SwerveDrivetrain implements Subsystem {
                 DrivetrainConstants.LR_STEER_I, DrivetrainConstants.LR_STEER_D);
         rightRear.update(DrivetrainConstants.RR_STEER_P,
                 DrivetrainConstants.RR_STEER_I, DrivetrainConstants.RR_STEER_D);
-
-        updateDashboard();
     }
 
     public void drive(ChassisSpeeds speeds) {
@@ -166,7 +219,7 @@ public class SwerveDrivetrain implements Subsystem {
     public void setPose(Pose2d pose){
         otos.setPosition(new SparkFunOTOS.Pose2D(pose.x, pose.y, pose.heading.getRadians()));
         poseKnown = true;
-        periodic();
+        update();   // not periodic(): this isn't a loop, so it mustn't count in the loop time
     }
 
     public void resetPose() {
@@ -251,6 +304,8 @@ public class SwerveDrivetrain implements Subsystem {
         fieldOverlay.strokeLine(xInches, yInches, lineX, lineY);
 
         packet.put("Speed (m/s)", Math.hypot(fieldVelocity.vxMetersPerSecond, fieldVelocity.vyMetersPerSecond));
+        packet.put("Loop (ms)", loopMs);
+        packet.put("OTOS I2C", otosBusSpeed);
 
         if (overlayPath != null) {
             int n = overlayPath.numSegments() + 1;

@@ -6,7 +6,7 @@ import dev.nextftc.core.commands.Command;
 
 /**
  * Turret to a direction (deg from the robot's front), closest reachable way. Instant, for Auto.
- * Doesn't wait for arrival; unreachable = stays put.
+ * Doesn't wait for arrival; in the blind spot it goes to the limit on its side.
  */
 public class TurretSetPosition extends Command {
     private final TurretSubsystem turret;

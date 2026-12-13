@@ -18,6 +18,8 @@ public class SwerveModule {
     private CRServoImplEx servo;
     private AnalogEncoder encoder;
     private SwerveModuleState desiredState = new SwerveModuleState();
+    private double lastDrivePower = Double.NaN;   // last sent, NaN = nothing sent yet
+    private double lastSteerPower = Double.NaN;
 
     private final PIDController steeringController = new PIDController(
             DrivetrainConstants.STEER_P,
@@ -67,13 +69,32 @@ public class SwerveModule {
 
         // m/s -> power
         double drivePower = desiredState.speedMetersPerSecond / DrivetrainConstants.MAX_SPEED_MPS * alignment;
-        motor.setPower(drivePower);
+        if (shouldWrite(drivePower, lastDrivePower, DrivetrainConstants.DRIVE_WRITE_TOLERANCE)) {
+            motor.setPower(drivePower);
+            lastDrivePower = drivePower;
+        }
 
         steeringController.setSetpoint(desiredState.angle.getRadians());
         double steerPower = steeringController.calculate(current.getRadians());
-        
+
         steerPower = Math.max(-1.0, Math.min(1.0, steerPower));
-        servo.setPower(steerPower);
+        // Round to 1 us of the 500-2500 us pulse: the hub truncates to whole us, so finer changes send the same pulse
+        steerPower = Math.round(steerPower * 1000.0) / 1000.0;
+        if (shouldWrite(steerPower, lastSteerPower, DrivetrainConstants.STEER_WRITE_TOLERANCE)) {
+            servo.setPower(steerPower);
+            lastSteerPower = steerPower;
+        }
+    }
+
+    /**
+     * Each setPower is a hub command (about 1-3 ms). The SDK only skips exact repeats, and these values change a
+     * little every loop (sensor noise), so skip changes smaller than `tolerance`. An exact 0 is always sent.
+     */
+    private static boolean shouldWrite(double value, double last, double tolerance) {
+        if (Double.isNaN(last)) return true;     // first write
+        if (value == last) return false;
+        if (value == 0.0) return true;           // stop exactly
+        return Math.abs(value - last) >= tolerance;
     }
 
     public void setPID(double p, double i, double d) {
@@ -88,5 +109,6 @@ public class SwerveModule {
 
     public void setServoReversed(boolean reversed) {
         servo.setDirection(reversed ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+        lastSteerPower = Double.NaN;   // same power is a different pulse now: resend
     }
 }
