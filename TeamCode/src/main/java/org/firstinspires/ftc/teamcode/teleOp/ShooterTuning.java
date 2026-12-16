@@ -63,6 +63,9 @@ public class ShooterTuning extends NextFTCOpMode {
         telemetry.addData("Selected RPM", "%.0f  (max %.0f)", selectedRPM, shooter.getMaxRPM());
         telemetry.addData("Target RPM", "%.0f", shooter.getTargetRPM());
         telemetry.addData(" RPM", "%.0f", shooter.getRPM());
+        if (shooter.isBangBang()) {
+            telemetry.addData("Shooter power", "%.2f%s", shooter.getOutputPower(), shooter.isFullPower() ? "  FULL (bang-bang)" : "");
+        }
 
         if (shooter.hasLeftMotor()) {
             telemetry.addData("Encoders", shooter.hasEncoderMismatch() ? "MISMATCH: check cables / directions" : "OK");

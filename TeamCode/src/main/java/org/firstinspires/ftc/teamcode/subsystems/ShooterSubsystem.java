@@ -19,8 +19,11 @@ import dev.nextftc.core.subsystems.Subsystem;
 import org.firstinspires.ftc.teamcode.constants.SubsystemConstants;
 
 /*
- * Shooter: hub velocity PID (RUN_USING_ENCODER + setVelocity), per-motor PIDF.
- * PIDF scaled by TunedBatteryVolts / battery (voltage compensation).
+ * Shooter. ShooterBangBang (read at INIT) picks the controller:
+ *   true:  RUN_WITHOUT_ENCODER + setPower. Full power when ShooterBangBangRPM or more below target;
+ *          else kS + kV * target + kP * error (+ kI), in volts / battery. Capped reverse when
+ *          ShooterBrakeRPM or more above target (target dropped).
+ *   false: hub velocity PID (RUN_USING_ENCODER + setVelocity), per-motor PIDF x TunedBatteryVolts / battery.
  * ShooterLeftMotor = false: right motor only.
  */
 public class ShooterSubsystem implements Subsystem {
@@ -34,6 +37,16 @@ public class ShooterSubsystem implements Subsystem {
 
     private double targetRPM = 0.0;
     private double lastTarget = Double.NaN;    // last sent
+
+    // Bang-bang + feedforward (ShooterBangBang)
+    private static final double POWER_STEP = 0.005;   // skip smaller power changes: each write is a hub command
+    private static final double MAX_DT = 0.1;         // s, I-term step cap
+    private boolean bangBang = false;                 // fixed at INIT
+    private double lastPower = Double.NaN;            // last setPower sent, NaN = resend
+    private double outputPower = 0.0;                 // this loop, -1..1
+    private boolean fullPower = false;                // bang-bang on this loop
+    private double integral = 0.0;                    // RPM * s
+    private long lastControlNs = 0;
 
     // last PIDF sent, {P, I, D, F}, NaN = not sent
     private final double[] sentLeft = new double[4];
@@ -82,12 +95,16 @@ public class ShooterSubsystem implements Subsystem {
 
         blocker.setPwmRange(AxonPWMRange);
 
-        // setVelocity needs each motor's own encoder
-        motorRight.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        // bang-bang: raw power (setPower in RUN_USING_ENCODER is a velocity request to the hub PID).
+        // hub PID: setVelocity needs each motor's own encoder. getVelocity works in both.
+        // FLOAT: braking would fight the bang-bang
+        bangBang = SubsystemConstants.ShooterBangBang;
+        DcMotor.RunMode mode = bangBang ? DcMotor.RunMode.RUN_WITHOUT_ENCODER : DcMotor.RunMode.RUN_USING_ENCODER;
+        motorRight.setMode(mode);
         motorRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         motorRight.setDirection(DcMotorSimple.Direction.FORWARD);   // + velocity = shooting direction
         if (hasLeft) {
-            motorLeft.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            motorLeft.setMode(mode);
             motorLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
             motorLeft.setDirection(DcMotorSimple.Direction.FORWARD);
         }
@@ -107,6 +124,7 @@ public class ShooterSubsystem implements Subsystem {
         blockerCommanded = false;
         blockerOpen = false;
         lastBlockerPos = Double.NaN;
+        resetBangBang();
 
         // first reading now, so the INIT PIDF is already scaled
         batteryVolts = Double.NaN;
@@ -114,10 +132,10 @@ public class ShooterSubsystem implements Subsystem {
         updateBattery();
         pidfScale = getVoltageScale();
 
-        // always send at INIT
+        // always send at INIT (hub PID only)
         Arrays.fill(sentLeft, Double.NaN);
         Arrays.fill(sentRight, Double.NaN);
-        applyVelocityPIDF();
+        if (!bangBang) applyVelocityPIDF();
 
         isInitialized = true;
     }
@@ -127,7 +145,7 @@ public class ShooterSubsystem implements Subsystem {
         if (!isInitialized) return;
 
         updateBattery();
-        applyVelocityPIDF();   // Dashboard + battery changes
+        if (!bangBang) applyVelocityPIDF();   // Dashboard + battery changes
 
         updateMeasuredRPM();   // also while stopped (coast-down)
 
@@ -140,6 +158,12 @@ public class ShooterSubsystem implements Subsystem {
                 motorRight.setMotorDisable();
                 lastTarget = 0;
             }
+            resetBangBang();
+            return;
+        }
+
+        if (bangBang) {
+            runBangBang();
             return;
         }
 
@@ -150,6 +174,60 @@ public class ShooterSubsystem implements Subsystem {
             motorRight.setVelocity(tps);
             lastTarget = targetRPM;
         }
+    }
+
+    // ----- bang-bang + feedforward -----
+
+    /** Full power far below target; kS + kV * target + kP * error (+ kI) near it; capped reverse far above. */
+    private void runBangBang() {
+        long now = System.nanoTime();
+        double dt = lastControlNs == 0 ? 0.0 : Math.min((now - lastControlNs) / 1e9, MAX_DT);
+        lastControlNs = now;
+
+        if (!(lastTarget > 0)) {
+            // first loop after off (0 or NaN): disabled motors stay off until re-enabled
+            if (hasLeft) motorLeft.setMotorEnable();
+            motorRight.setMotorEnable();
+            lastPower = Double.NaN;
+        }
+        lastTarget = targetRPM;
+
+        double error = targetRPM - getRPM();
+        double power;
+        if (error >= SubsystemConstants.ShooterBangBangRPM) {
+            power = 1.0;                                     // I frozen
+        } else if (error <= -SubsystemConstants.ShooterBrakeRPM) {
+            power = -SubsystemConstants.ShooterMaxReverse;   // I frozen
+        } else {
+            double volts = SubsystemConstants.ShooterKS
+                    + SubsystemConstants.ShooterKV * targetRPM
+                    + SubsystemConstants.ShooterKP * error
+                    + SubsystemConstants.ShooterKI * integral;
+            // volts -> power: / battery (or / TunedBatteryVolts when compensation is off)
+            power = volts * getVoltageScale() / SubsystemConstants.TunedBatteryVolts;
+            if (power > 0.0 && power < 1.0) integral += error * dt;   // anti-windup: not while saturated
+        }
+
+        power = Range.clip(power, -SubsystemConstants.ShooterMaxReverse, 1.0);
+        outputPower = power;
+        fullPower = power >= 1.0;
+        setShooterPower(power);
+    }
+
+    /** Sends on a real change only. */
+    private void setShooterPower(double power) {
+        if (!Double.isNaN(lastPower) && Math.abs(power - lastPower) < POWER_STEP) return;
+        if (hasLeft) motorLeft.setPower(power);
+        motorRight.setPower(power);
+        lastPower = power;
+    }
+
+    private void resetBangBang() {
+        lastPower = Double.NaN;
+        outputPower = 0.0;
+        fullPower = false;
+        integral = 0.0;
+        lastControlNs = 0;
     }
 
     /** Low-pass RPM: smoothed += ShooterRPMFilter * (raw - smoothed); then L/R compare. */
@@ -242,6 +320,21 @@ public class ShooterSubsystem implements Subsystem {
 
     public double getMaxRPM() {
         return SubsystemConstants.ShooterMaxRPM;
+    }
+
+    /** Bang-bang + feedforward (else hub PID). Fixed at INIT. */
+    public boolean isBangBang() {
+        return bangBang;
+    }
+
+    /** Power sent this loop, -1..1 (bang-bang only). */
+    public double getOutputPower() {
+        return outputPower;
+    }
+
+    /** Full power this loop: far below target. */
+    public boolean isFullPower() {
+        return fullPower;
     }
 
     /** Right only, average of both, or on mismatch the one closer to target. */

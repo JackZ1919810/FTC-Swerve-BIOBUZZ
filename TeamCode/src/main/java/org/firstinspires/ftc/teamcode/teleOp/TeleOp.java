@@ -205,6 +205,9 @@ public class TeleOp extends NextFTCOpMode {
         telemetry.addData("Selected RPM", "%.0f  (max %.0f)", selectedRPM, shooter.getMaxRPM());
         telemetry.addData("Target RPM", "%.0f", shooter.getTargetRPM());
         telemetry.addData("Actual RPM", "%.0f", shooter.getRPM());
+        if (shooter.isBangBang()) {
+            telemetry.addData("Shooter power", "%.2f%s", shooter.getOutputPower(), shooter.isFullPower() ? "  FULL (bang-bang)" : "");
+        }
         if (shooter.hasLeftMotor()) {   // two-motor only
             telemetry.addData("Actual Left RPM", "%.0f", shooter.getLeftRPM());
             telemetry.addData("Actual Right RPM", "%.0f", shooter.getRightRPM());

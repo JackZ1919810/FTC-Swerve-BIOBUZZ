@@ -31,7 +31,7 @@ public class SubsystemConstants {
     // Shooter
     public static double ShooterTicksPerRev = 28;   // 1:1 motor, not the SDK motor type
     public static double ShooterMaxRPM = 6000;
-    public static double defaultRPM = 3000;
+    public static double defaultRPM = 4600;
     public static double AutoSpinUpTimeout = 1.5;   // s, auto feeds anyway after this
     public static double RPMTolerance = 80;
     public static double ShooterRPMFilter = 0.3;     // 0..1, lower = smoother, 1 = off
@@ -40,10 +40,20 @@ public class SubsystemConstants {
     public static double RPMStep = 50;               // per d-pad press
     public static double MinRPM = 1000;              // d-pad minimum
 
+    // Shooter control: bang-bang + feedforward. Volts are divided by the battery (VoltageCompensation)
+    public static boolean ShooterBangBang = true;    // false = hub velocity PIDF below (read at INIT)
+    public static double ShooterBangBangRPM = 40;    // full power when this far below target (~1 velocity step)
+    public static double ShooterKS = 0.3788;            // V, static friction. Start guess: tune
+    public static double ShooterKV = 0.00197;         // V per RPM. Start guess (F = 11 ~ 0.0021): tune
+    public static double ShooterKP = 0.010;          // V per RPM of error; 0.025 oscillates on the light wheel
+    public static double ShooterKI = 0.0;            // V per RPM*s; only if it sits off target
+    public static double ShooterBrakeRPM = 300;      // reverse when this far above target (target dropped)
+    public static double ShooterMaxReverse = 0.3;    // reverse power cap; -1 pulls ~17 A per motor
+
     // RPM table: pivot-to-CELL distance (in, ascending) -> RPM
-    public static boolean ShooterUseTable = false;   // false = d-pad RPM
-    public static double[] ShooterTableDistIn = {24.75, 31, 37.25, 43.5, 49.75, 54.33, 60.60, 68.41};
-    public static double[] ShooterTableRPM    = {3900, 3750, 3750, 3900, 4000, 4100, 4300, 4550};
+    public static boolean ShooterUseTable = true;   // false = d-pad RPM
+    public static double[] ShooterTableDistIn = {27.75, 31, 37.25, 43.5, 49.75, 54.33, 60.60, 68.41};
+    public static double[] ShooterTableRPM    = {4600, 4600, 4600, 4600, 4850, 4950, 5200, 5800};
 
     // Blocker servo
     public static double BlockerOpenPos = 0.95;
@@ -53,8 +63,8 @@ public class SubsystemConstants {
     public static double FlowerOpenPos = 0.8;
     public static double FlowerClosedPos = 0.4;
 
-    // Hub velocity PIDF, as tuned at TunedBatteryVolts. Start: F = 32767 / max tps, P = 0.1F, I = 0.1P
-    public static boolean VoltageCompensation = true;   // PIDF + feed x TunedBatteryVolts / battery
+    // Hub velocity PIDF (ShooterBangBang = false), as tuned at TunedBatteryVolts. Start: F = 32767 / max tps, P = 0.1F, I = 0.1P
+    public static boolean VoltageCompensation = true;   // kS/kV/kP/kI or PIDF + feed x TunedBatteryVolts / battery
     public static double TunedBatteryVolts = 13.54;      // battery V when tuned; keep fixed
     public static double RightShooterVelP = 0.11;
     public static double RightShooterVelI = 0.075;
