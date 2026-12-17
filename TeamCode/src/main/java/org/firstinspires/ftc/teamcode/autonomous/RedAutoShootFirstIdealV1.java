@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.commands.FlowerSetOpen;
 import org.firstinspires.ftc.teamcode.commands.FollowPath;
-import org.firstinspires.ftc.teamcode.commands.IntakeFollowPower;
+import org.firstinspires.ftc.teamcode.commands.IntakeFeed;
 import org.firstinspires.ftc.teamcode.commands.IntakeSetPower;
 import org.firstinspires.ftc.teamcode.commands.PIDToPosition;
 import org.firstinspires.ftc.teamcode.commands.PeriodicIntake;
@@ -162,8 +162,7 @@ public class RedAutoShootFirstIdealV1 extends NextFTCOpMode {
                 new WaitUntil(() -> shooter.atSpeed()).endAfter(SubsystemConstants.AutoSpinUpTimeout),
                 new ParallelGroup(
                         new ShooterBlockerFollow(shooter, () -> true),   // closes on end
-                        new IntakeFollowPower(intake,
-                                () -> SubsystemConstants.SlowIntakePower * shooter.getVoltageScale())   // stops on end
+                        new IntakeFeed(intake, () -> shooter.getVoltageScale())   // stops on end
                 ).endAfter(seconds),
                 new ShooterSetRPM(shooter, 0.0)
         );

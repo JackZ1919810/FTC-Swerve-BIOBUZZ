@@ -12,8 +12,9 @@ import dev.nextftc.core.commands.utility.NullCommand;
 
 /*
  * Intake motors "intakeL" / "intakeR"
- *   setPower(power, true)   left only: normal intake
- *   setPower(power)         both: shooter feed, outtake
+ *   setPower(power, true)    left only: normal intake
+ *   setPower(power)          both: outtake
+ *   setPowers(left, right)   each its own: shooter feed
  */
 public class IntakeSubsystem implements Subsystem{
 
@@ -22,10 +23,10 @@ public class IntakeSubsystem implements Subsystem{
     private Command defaultCommand = new NullCommand();
     private boolean isInitialized = false;
 
-    private double targetPower = 0.0;
-    private boolean leftOnly = false;          // right motor gets 0
-    private double lastPower = Double.NaN;     // NaN = nothing sent yet
-    private boolean lastLeftOnly = false;
+    private double leftPower = 0.0;
+    private double rightPower = 0.0;
+    private double lastLeft = Double.NaN;      // last sent, NaN = nothing sent yet
+    private double lastRight = Double.NaN;
 
     public IntakeSubsystem (HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
@@ -51,10 +52,10 @@ public class IntakeSubsystem implements Subsystem{
         motorL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motorR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        targetPower = 0;
-        leftOnly = false;
-        lastPower = Double.NaN;
-        lastLeftOnly = false;
+        leftPower = 0.0;
+        rightPower = 0.0;
+        lastLeft = Double.NaN;
+        lastRight = Double.NaN;
         isInitialized = true;
     }
 
@@ -62,36 +63,43 @@ public class IntakeSubsystem implements Subsystem{
     public void periodic(){
         if (!isInitialized) return;
 
-        // resend on power or mode change (mode alone must stop the right motor)
-        if (targetPower != lastPower || leftOnly != lastLeftOnly){
-            motorL.setPower(targetPower);
-            motorR.setPower(leftOnly ? 0.0 : targetPower);
-            lastPower = targetPower;
-            lastLeftOnly = leftOnly;
+        // send on change only
+        if (leftPower != lastLeft){
+            motorL.setPower(leftPower);
+            lastLeft = leftPower;
+        }
+        if (rightPower != lastRight){
+            motorR.setPower(rightPower);
+            lastRight = rightPower;
         }
     }
 
     /** Both motors, -1..1. */
     public void setPower(double power){
-        setPower(power, false);
+        setPowers(power, power);
     }
 
     /** leftOnly: left at power, right stopped. */
     public void setPower(double power, boolean leftOnly){
-        targetPower = Range.clip(power, -1.0,1.0);
-        this.leftOnly = leftOnly;
+        setPowers(power, leftOnly ? 0.0 : power);
+    }
+
+    /** Each motor its own power, -1..1. */
+    public void setPowers(double left, double right){
+        leftPower = Range.clip(left, -1.0, 1.0);
+        rightPower = Range.clip(right, -1.0, 1.0);
     }
 
     public void stop(){
-        setPower(0.0);
+        setPowers(0.0, 0.0);
     }
 
-    public double getPower(){
-        return targetPower;
+    public double getLeftPower(){
+        return leftPower;
     }
 
-    public boolean isLeftOnly(){
-        return leftOnly;
+    public double getRightPower(){
+        return rightPower;
     }
 
 }

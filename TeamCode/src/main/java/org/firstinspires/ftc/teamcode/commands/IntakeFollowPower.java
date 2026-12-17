@@ -1,33 +1,33 @@
 package org.firstinspires.ftc.teamcode.commands;
 
-import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 import dev.nextftc.core.commands.Command;
 
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 
-/** Intake follows the supplier's power every loop. Never ends; default command. leftOnly = left motor only. */
+/** Intake follows the suppliers' power every loop. Never ends; default command. */
 public class IntakeFollowPower extends Command {
     private final IntakeSubsystem intake;
-    private final DoubleSupplier power;
-    private final BooleanSupplier leftOnly;
+    private final DoubleSupplier leftPower;
+    private final DoubleSupplier rightPower;
 
     /** Both motors. */
     public IntakeFollowPower(IntakeSubsystem intake, DoubleSupplier power) {
-        this(intake, power, () -> false);
+        this(intake, power, power);
     }
 
-    public IntakeFollowPower(IntakeSubsystem intake, DoubleSupplier power, BooleanSupplier leftOnly) {
+    /** Each motor its own power. */
+    public IntakeFollowPower(IntakeSubsystem intake, DoubleSupplier leftPower, DoubleSupplier rightPower) {
         this.intake = intake;
-        this.power = power;
-        this.leftOnly = leftOnly;
+        this.leftPower = leftPower;
+        this.rightPower = rightPower;
         addRequirements(intake);
     }
 
     @Override
     public void update() {
-        intake.setPower(power.getAsDouble(), leftOnly.getAsBoolean());
+        intake.setPowers(leftPower.getAsDouble(), rightPower.getAsDouble());
     }
 
     @Override

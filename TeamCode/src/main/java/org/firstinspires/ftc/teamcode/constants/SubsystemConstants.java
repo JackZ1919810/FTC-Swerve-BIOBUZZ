@@ -8,7 +8,8 @@ public class SubsystemConstants {
     // Intake
     public static double IntakePower = 1.0;
     public static double OuttakePower = -0.6;
-    public static double SlowIntakePower = 1.0;      // shooter feed, voltage-scaled
+    public static double SlowIntakePower = 1.0;      // shooter feed, right motor, voltage-scaled
+    public static double SlowIntakeLeftPower = 1.0;  // shooter feed, left motor, voltage-scaled
 
     // Turret
     public static final PwmControl.PwmRange AxonPWMRange =
@@ -56,7 +57,7 @@ public class SubsystemConstants {
     public static double[] ShooterTableRPM    = {4600, 4600, 4600, 4600, 4850, 4950, 5200, 5800};
 
     // Blocker servo
-    public static double BlockerOpenPos = 0.95;
+    public static double BlockerOpenPos = 0.65;
     public static double BlockerClosedPos = 0.5;
 
     // Flower servo

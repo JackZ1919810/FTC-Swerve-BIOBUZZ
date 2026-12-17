@@ -48,7 +48,7 @@ import org.firstinspires.ftc.teamcode.util.UpCell;
  *   L2 (hold)           shooter; rumbles once per spin-up
  *   L1 (hold)           outtake, both motors (wins)
  *   R2 (hold)           full intake, left motor (wins over R1)
- *   R1 (hold)           shooter feed, slow, both motors
+ *   R1 (hold)           shooter feed, both motors (left at SlowIntakeLeftPower)
  *   Triangle [Y] (hold) blocker open
  *   Square [X]          turret aim / center toggle
  *   D-pad left / right  upward CELL side (INIT too; again after every TIP)
@@ -143,7 +143,7 @@ public class TeleOp extends NextFTCOpMode {
                 () -> xLockHeld()
         ));
 
-        intake.setDefaultCommand(new IntakeFollowPower(intake, () -> intakePower(), () -> intakeLeftOnly()));
+        intake.setDefaultCommand(new IntakeFollowPower(intake, () -> leftIntakePower(), () -> rightIntakePower()));
 
         shooter.setDefaultCommand(new ShooterFollowRPM(shooter,
                 () -> shootHeld() ? shooterRPM() : 0.0));
@@ -222,8 +222,7 @@ public class TeleOp extends NextFTCOpMode {
 
         telemetry.addLine();
         telemetry.addLine("--- Intake / Indexer ---");
-        telemetry.addData("Intake power", "%.2f  (%s)", intake.getPower(),
-                intake.isLeftOnly() ? "left motor only" : "both motors");
+        telemetry.addData("Intake power", "L %.2f  R %.2f", intake.getLeftPower(), intake.getRightPower());
         telemetry.addData("Flower", flower.isOpen() ? "OPEN" : "CLOSED");
 
         telemetry.update();
@@ -253,17 +252,20 @@ public class TeleOp extends NextFTCOpMode {
         return gamepad2.right_bumper;
     }
 
-    /** Outtake > intake > feed. */
-    private double intakePower() {
+    /** Left motor. Outtake > intake > feed. */
+    private double leftIntakePower() {
         if (outtakeHeld()) return SubsystemConstants.OuttakePower;
         if (intakeHeld()) return SubsystemConstants.IntakePower;
-        if (feedHeld()) return SubsystemConstants.SlowIntakePower * shooter.getVoltageScale();   // voltage-scaled
+        if (feedHeld()) return SubsystemConstants.SlowIntakeLeftPower * shooter.getVoltageScale();   // voltage-scaled
         return 0.0;
     }
 
-    /** Same priority: only R2 is left-only. */
-    private boolean intakeLeftOnly() {
-        return !outtakeHeld() && intakeHeld();
+    /** Right motor. Same priority; off for R2 (left-only intake). */
+    private double rightIntakePower() {
+        if (outtakeHeld()) return SubsystemConstants.OuttakePower;
+        if (intakeHeld()) return 0.0;
+        if (feedHeld()) return SubsystemConstants.SlowIntakePower * shooter.getVoltageScale();   // voltage-scaled
+        return 0.0;
     }
 
     private boolean shootHeld() {

@@ -29,7 +29,7 @@ public class IntakeTestAuto extends NextFTCOpMode{
 
     @Override
     public void onUpdate(){
-        telemetry.addData("Intake target power", intake.getPower());
+        telemetry.addData("Intake target power", "L %.2f  R %.2f", intake.getLeftPower(), intake.getRightPower());
         telemetry.update();
     }
 
