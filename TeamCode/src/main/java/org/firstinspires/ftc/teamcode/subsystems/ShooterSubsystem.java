@@ -106,7 +106,7 @@ public class ShooterSubsystem implements Subsystem {
         if (hasLeft) {
             motorLeft.setMode(mode);
             motorLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-            motorLeft.setDirection(DcMotorSimple.Direction.FORWARD);
+            motorLeft.setDirection(DcMotorSimple.Direction.REVERSE);
         }
         blocker.setDirection(Servo.Direction.FORWARD);
 

@@ -33,7 +33,6 @@ import dev.nextftc.ftc.components.BulkReadComponent;
  *   D-pad right / left   hood trim, right = flatter
  */
 @TeleOp(name = "Hood sample")
-@Disabled
 public class HoodSample extends NextFTCOpMode {
     private static final double TRIGGER_THRESHOLD = 0.5;
 

@@ -37,7 +37,7 @@ public class SubsystemConstants {
     public static double RPMTolerance = 80;
     public static double ShooterRPMFilter = 0.3;     // 0..1, lower = smoother, 1 = off
     public static double ShooterMismatchRPM = 150;   // max L/R encoder difference
-    public static boolean ShooterLeftMotor = false;  // "shooterL" installed (read at INIT)
+    public static boolean ShooterLeftMotor = true;  // "shooterL" installed (read at INIT)
     public static double RPMStep = 50;               // per d-pad press
     public static double MinRPM = 1000;              // d-pad minimum
 
