@@ -45,7 +45,7 @@ public class SubsystemConstants {
     public static boolean ShooterBangBang = true;    // false = hub velocity PIDF below (read at INIT)
     public static double ShooterBangBangRPM = 40;    // full power when this far below target (~1 velocity step)
     public static double ShooterKS = 0.3788;            // V, static friction. Start guess: tune
-    public static double ShooterKV = 0.00197;         // V per RPM. Start guess (F = 11 ~ 0.0021): tune
+    public static double ShooterKV = 0.0021;         // V per RPM. Start guess (F = 11 ~ 0.0021): tune
     public static double ShooterKP = 0.010;          // V per RPM of error; 0.025 oscillates on the light wheel
     public static double ShooterKI = 0.0;            // V per RPM*s; only if it sits off target
     public static double ShooterBrakeRPM = 300;      // reverse when this far above target (target dropped)
