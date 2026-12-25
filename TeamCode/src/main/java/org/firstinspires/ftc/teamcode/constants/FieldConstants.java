@@ -19,7 +19,8 @@ public class FieldConstants {
     public static double CellXIn = 17;            // opening center |X| (estimate, MEASURE)
     public static double HiveYIn = 13;            // HIVE center line |Y|
     public static double CellOpeningZIn = 58.3;   // opening height (for a hood later)
-    public static double MaxApproachDeg = 60;     // beyond this = wrong side of the opening
+    public static double MaxApproachDeg = 60;     // beyond this = bad angle into the opening
+    public static double CellSwitchIn = 6;        // aim switches CELL this far past the middle (X = 0); keep < CellXIn
 
     // Auto start (robot center), G304. Red: audience wall, in line with the HIVE, facing the red wall
     public static double RedStartXIn = 65.75;

@@ -3,23 +3,22 @@ package org.firstinspires.ftc.teamcode.commands;
 import org.firstinspires.ftc.teamcode.constants.FieldConstants;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 import org.firstinspires.ftc.teamcode.swerve.SwerveDrivetrain;
+import org.firstinspires.ftc.teamcode.util.CellPicker;
 import org.firstinspires.ftc.teamcode.util.FieldMath;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.util.Translation2d;
-import org.firstinspires.ftc.teamcode.util.UpCell;
 
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 import dev.nextftc.core.commands.Command;
 
-/** Aims the turret at our upward CELL every loop (OTOS pose). */
+/** Aims the turret at our CELL on the robot's side of the HIVE, every loop (OTOS pose). */
 public class TurretAimAtGoal extends Command {
     private final TurretSubsystem turret;
     private final SwerveDrivetrain drivetrain;
     private final BooleanSupplier aimEnabled;
     private final BooleanSupplier redAlliance;
-    private final Supplier<UpCell> upCell;
+    private final CellPicker cellPicker;
 
     private String status = "OFF";
     private String target = "-";
@@ -29,12 +28,12 @@ public class TurretAimAtGoal extends Command {
 
     public TurretAimAtGoal(TurretSubsystem turret, SwerveDrivetrain drivetrain,
                            BooleanSupplier aimEnabled, BooleanSupplier redAlliance,
-                           Supplier<UpCell> upCell) {
+                           CellPicker cellPicker) {
         this.turret = turret;
         this.drivetrain = drivetrain;
         this.aimEnabled = aimEnabled;
         this.redAlliance = redAlliance;
-        this.upCell = upCell;
+        this.cellPicker = cellPicker;
         addRequirements(turret);   // not the drivetrain: pose read only
     }
 
@@ -54,26 +53,19 @@ public class TurretAimAtGoal extends Command {
             return;
         }
 
-        // 3. upward CELL not picked: center
-        UpCell cell = upCell.get();
-        if (cell == UpCell.UNKNOWN) {
-            status = "PICK CELL: D-pad toward our upward CELL";
-            target = "NOT SET";
-            turret.center();
-            return;
-        }
-
-        // 4. target CELL
-        boolean red = redAlliance.getAsBoolean();
-        boolean audienceCell = cell == UpCell.AUDIENCE;
-        Translation2d goal = FieldConstants.cell(red, audienceCell);
-        target = (red ? "RED " : "BLUE ") + (audienceCell ? "AUDIENCE CELL" : "REAR CELL");
-
-        // 5. pivot and distance (field frame, m)
+        // 3. pivot (field frame, m)
         Pose2d robot = drivetrain.getPose();
         Translation2d pivot = FieldMath.turretPivot(robot,
                 FieldConstants.TurretPivotForwardIn * Pose2d.METERS_PER_INCH,
                 FieldConstants.TurretPivotLeftIn * Pose2d.METERS_PER_INCH);
+
+        // 4. target: the CELL on our side of the HIVE
+        boolean red = redAlliance.getAsBoolean();
+        boolean audienceCell = cellPicker.pickAudience(pivot);
+        Translation2d goal = FieldConstants.cell(red, audienceCell);
+        target = (red ? "RED " : "BLUE ") + (audienceCell ? "AUDIENCE CELL" : "REAR CELL");
+
+        // 5. distance
         distanceIn = pivot.getDistance(goal) / Pose2d.METERS_PER_INCH;
 
         // 6. too close: angle too sensitive, keep the last target
@@ -89,7 +81,7 @@ public class TurretAimAtGoal extends Command {
         // 8. approach: 0 = straight in, 180 = behind the CELL
         approachDeg = FieldMath.approachAngleDeg(goal, FieldConstants.cellFacingDeg(audienceCell), pivot);
         status = approachDeg <= FieldConstants.MaxApproachDeg ? "AIMING"
-                : "WRONG SIDE: drive to the " + (audienceCell ? "AUDIENCE" : "REAR") + " side";
+                : "BAD ANGLE: drive further to the " + (audienceCell ? "AUDIENCE" : "REAR") + " side";
     }
 
     @Override

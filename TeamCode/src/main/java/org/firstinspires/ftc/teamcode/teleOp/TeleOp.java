@@ -24,12 +24,12 @@ import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 import org.firstinspires.ftc.teamcode.swerve.SwerveDrivetrain;
+import org.firstinspires.ftc.teamcode.util.CellPicker;
 import org.firstinspires.ftc.teamcode.util.FieldMath;
 import org.firstinspires.ftc.teamcode.util.InterpolationTable;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.util.PoseStorage;
 import org.firstinspires.ftc.teamcode.util.Translation2d;
-import org.firstinspires.ftc.teamcode.util.UpCell;
 
 /*
  * Controls (PS names, SDK in brackets)
@@ -50,8 +50,7 @@ import org.firstinspires.ftc.teamcode.util.UpCell;
  *   R2 (hold)           full intake, left motor (wins over R1)
  *   R1 (hold)           shooter feed, both motors (left at SlowIntakeLeftPower)
  *   Triangle [Y] (hold) blocker open
- *   Square [X]          turret aim / center toggle
- *   D-pad left / right  upward CELL side (INIT too; again after every TIP)
+ *   Square [X]          turret aim / center toggle (aims at the CELL on the robot's side)
  *   D-pad up / down     RPM step (table on: trim)
  *
  * RPM: table by CELL distance when ShooterUseTable and a distance exists, else d-pad
@@ -71,7 +70,7 @@ public class TeleOp extends NextFTCOpMode {
 
     private boolean aimOn = false;         // false = centered
     private boolean redAlliance = true;    // from the last Auto
-    private UpCell upCell = UpCell.UNKNOWN; // driver-set
+    private final CellPicker cellPicker = new CellPicker();   // shared: aim + RPM table
 
     private boolean fieldCentric = true;
     private double selectedRPM = SubsystemConstants.defaultRPM;   // d-pad, table off
@@ -113,9 +112,6 @@ public class TeleOp extends NextFTCOpMode {
                 BulkReadComponent.INSTANCE
         );
 
-        // CELL pick works in INIT (variable only)
-        Gamepads.gamepad2().dpadRight().whenBecomesTrue(() -> upCell = UpCell.onDriversSide(redAlliance, true));
-        Gamepads.gamepad2().dpadLeft().whenBecomesTrue(() -> upCell = UpCell.onDriversSide(redAlliance, false));
         telemetry.addData("Status", "Initialized");
         telemetry.update();
     }
@@ -123,7 +119,6 @@ public class TeleOp extends NextFTCOpMode {
     @Override
     public void onWaitForStart() {
         telemetry.addData("Alliance", redAlliance ? "RED" : "BLUE");
-        telemetry.addData("Upward CELL", upCell == UpCell.UNKNOWN ? "NOT SET: D-pad toward it" : upCell.name());
         telemetry.addData("Center / trim", "%.4f / %.4f", TurretSubsystem.centerPos(), TurretSubsystem.rightTrim());
         telemetry.addData("Reach", TurretSubsystem.reachStatus());
         telemetry.addData("OTOS I2C", drivetrain.getOtosBusSpeed());
@@ -152,7 +147,7 @@ public class TeleOp extends NextFTCOpMode {
         new ShooterBlockerFollow(shooter, () -> gateHeld()).schedule();
 
         aimCommand = new TurretAimAtGoal(turret, drivetrain, () -> aimOn, () -> redAlliance,
-                () -> upCell);
+                cellPicker);
         turret.setDefaultCommand(aimCommand);
 
         flower.setOpen(false);   // known state (silent during INIT)
@@ -301,13 +296,13 @@ public class TeleOp extends NextFTCOpMode {
 
     // ----- RPM table -----
 
-    /** Pivot-to-CELL floor distance (in); NaN without a pose or CELL. */
+    /** Pivot-to-CELL floor distance (in), same CELL as the aim; NaN without a pose. */
     private double shotDistanceIn() {
-        if (!drivetrain.isPoseKnown() || upCell == UpCell.UNKNOWN) return Double.NaN;
+        if (!drivetrain.isPoseKnown()) return Double.NaN;
         Translation2d pivot = FieldMath.turretPivot(drivetrain.getPose(),
                 FieldConstants.TurretPivotForwardIn * Pose2d.METERS_PER_INCH,
                 FieldConstants.TurretPivotLeftIn * Pose2d.METERS_PER_INCH);
-        Translation2d cell = FieldConstants.cell(redAlliance, upCell == UpCell.AUDIENCE);
+        Translation2d cell = FieldConstants.cell(redAlliance, cellPicker.pickAudience(pivot));
         return pivot.getDistance(cell) / Pose2d.METERS_PER_INCH;
     }
 
